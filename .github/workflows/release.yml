@@ -16,7 +16,7 @@ jobs:
         with:
           node-version: "22"
       - run: npm test
-      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends imagemagick
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends imagemagick librsvg2-bin
       - name: Check the tag matches the app version
         run: |
           version=$(sed -n 's/.*"version": *"\([^"]*\)".*/\1/p' appinfo.json)
