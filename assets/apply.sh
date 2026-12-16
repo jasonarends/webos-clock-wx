@@ -74,7 +74,9 @@ sam_reread_by_reload() {
 
 mounted_here() { findmnt "$APP_DIR" >/dev/null 2>&1; }
 
-mounted_ours() { mounted_here && [ "$ASSETS_DIR" -ef "$APP_DIR" ]; }
+same_dir() { [ "$(stat -c %d:%i "$1")" = "$(stat -c %d:%i "$2")" ]; }
+
+mounted_ours() { mounted_here && same_dir "$ASSETS_DIR" "$APP_DIR"; }
 
 take_lock() {
     if ! mkdir "$LOCK" 2>/dev/null; then
