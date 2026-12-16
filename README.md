@@ -34,6 +34,8 @@ Clock & WX isn't in the Homebrew Channel catalog.
      luna-send -n 1 luna://com.webos.appInstallService/dev/install '{"id":"com.jasonarends.clockwx","ipkUrl":"/tmp/clockwx.ipk","subscribe":true}'
      ```
 
+To update, install the new `.ipk` the same way, then open Clock & WX once. Your settings are kept, but the screensaver uses the defaults until the app opens or the TV restarts.
+
 ## Use
 
 Open **Clock & WX** from the app list. All settings live in the app, because the TV closes the screensaver on any remote button before the page sees the key.

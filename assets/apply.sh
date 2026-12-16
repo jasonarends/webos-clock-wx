@@ -126,7 +126,6 @@ save() {
 
 apply() {
     take_lock
-    restore_settings
     if ! mounted_here && ! grep -q '"type" *: *"flutter"' "$APP_DIR/appinfo.json" 2>/dev/null; then
         say "[-] This TV's screensaver is not the Flutter app of webOS 25 or 26, so Clock & WX can't replace it."
         exit 1
@@ -200,6 +199,8 @@ autostart() {
         *) say "[-] Use: autostart on|off"; exit 1 ;;
     esac
 }
+
+restore_settings
 
 case "${1:-apply}" in
     apply|start) apply ;;
