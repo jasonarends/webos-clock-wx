@@ -4,6 +4,6 @@
   "description": "Clock and weather screensaver for LG webOS TVs",
   "license": "MIT",
   "scripts": {
-    "test": "node --test test/"
+    "test": "node --test test/*.test.js"
   }
 }
