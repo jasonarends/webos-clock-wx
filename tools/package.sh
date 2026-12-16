@@ -6,9 +6,8 @@ out=$(mkdir -p "${1:-$root/dist}" && cd "${1:-$root/dist}" && pwd)
 id=$(sed -n 's/.*"id": *"\([^"]*\)".*/\1/p' "$root/appinfo.json")
 version=$(sed -n 's/.*"version": *"\([^"]*\)".*/\1/p' "$root/appinfo.json")
 screensaver_version=$(sed -n 's/.*"version": *"\([^"]*\)".*/\1/p' "$root/assets/appinfo.json")
-npm_version=$(sed -n 's/.*"version": *"\([^"]*\)".*/\1/p' "$root/package.json")
-if [ "$version" != "$screensaver_version" ] || [ "$version" != "$npm_version" ]; then
-    echo "Versions differ: appinfo.json $version, assets/appinfo.json $screensaver_version, package.json $npm_version. Set all three to the same version." >&2
+if [ "$version" != "$screensaver_version" ]; then
+    echo "appinfo.json is $version but assets/appinfo.json is $screensaver_version. Set both to the same version." >&2
     exit 1
 fi
 

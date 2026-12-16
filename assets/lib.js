@@ -38,7 +38,7 @@ var Lib = (function () {
     out.units = r.units === "C" ? "C" : "F";
     var l = r.location;
     out.location = l && typeof l.name === "string" && isNum(l.lat, -90, 90) && isNum(l.lon, -180, 180) ?
-      { name: l.name.slice(0, 60), lat: l.lat, lon: l.lon } : null;
+      { name: l.name.slice(0, 60), region: typeof l.region === "string" ? l.region.slice(0, 60) : "", lat: l.lat, lon: l.lon } : null;
     return out;
   }
 
@@ -60,7 +60,7 @@ var Lib = (function () {
 
   /** Returns the Open-Meteo geocoding search URL for a city name. */
   function geocodeUrl(name) {
-    return "https://geocoding-api.open-meteo.com/v1/search?count=8&language=en&format=json&name=" + encodeURIComponent(name);
+    return "https://geocoding-api.open-meteo.com/v1/search?count=5&language=en&format=json&name=" + encodeURIComponent(name);
   }
 
   /** Returns the weather state the faces read, built from an Open-Meteo forecast response. */
@@ -101,9 +101,9 @@ var Lib = (function () {
     else if (r < 30) words = [MINS[r / 5], "past", now];
     else words = [MINS[(60 - r) / 5], "to", next];
     var approx = r === m ? "It's" : (r > m ? "Almost" : "Just after");
-    var hh = (r > 30 ? h + 1 : h) % 24;
+    var hh = (r === 60 ? h + 1 : h) % 24;
     if ((r === 0 || r === 60) && (hh === 0 || hh === 12)) return [approx, hh === 0 ? "midnight" : "noon"];
-    var part = hh < 5 ? "at night" : hh < 12 ? "in the morning" : hh < 17 ? "in the afternoon" : hh < 21 ? "in the evening" : "at night";
+    var part = h < 5 ? "at night" : h < 12 ? "in the morning" : h < 17 ? "in the afternoon" : h < 21 ? "in the evening" : "at night";
     return [approx].concat(words, [part]);
   }
 

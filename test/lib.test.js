@@ -10,9 +10,9 @@ test("normalizeSettings fills every field from defaults", () => {
 
 test("normalizeSettings keeps valid values and drops invalid ones", () => {
   const s = Lib.normalizeSettings({ face: "segment", rotateMinutes: 15, segColor: "cyan", units: "C",
-    location: { name: "Kansas City", lat: 39.1, lon: -94.58 } });
+    location: { name: "Kansas City", region: "Missouri", lat: 39.1, lon: -94.58 } });
   assert.deepEqual(s, { face: "segment", rotateMinutes: 15, segColor: "cyan", units: "C",
-    location: { name: "Kansas City", lat: 39.1, lon: -94.58 } });
+    location: { name: "Kansas City", region: "Missouri", lat: 39.1, lon: -94.58 } });
   const bad = Lib.normalizeSettings({ face: "nope", rotateMinutes: 7, segColor: "pink", units: "K",
     location: { name: "X", lat: 200, lon: 0 } });
   assert.deepEqual(bad, Lib.DEFAULTS);
@@ -43,6 +43,9 @@ test("phrase reads the time to the nearest five minutes", () => {
   assert.deepEqual(Lib.phrase(11, 59), ["Almost", "noon"]);
   assert.deepEqual(Lib.phrase(0, 1), ["Just after", "midnight"]);
   assert.deepEqual(Lib.phrase(20, 30), ["It's", "half", "past", "eight", "in the evening"]);
+  assert.deepEqual(Lib.phrase(11, 35), ["It's", "twenty-five", "to", "twelve", "in the morning"]);
+  assert.deepEqual(Lib.phrase(16, 45), ["It's", "quarter", "to", "five", "in the afternoon"]);
+  assert.deepEqual(Lib.phrase(16, 58), ["Almost", "five", "o'clock", "in the afternoon"]);
 });
 
 test("forecastUrl asks for Fahrenheit only in F", () => {

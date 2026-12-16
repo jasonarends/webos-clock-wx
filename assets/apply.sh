@@ -7,7 +7,8 @@ ASSETS_DIR=$(dirname "$(realpath "$0")")
 STATE_DIR=/var/lib/webosbrew/clockwx
 SAVED_SETTINGS=$STATE_DIR/settings.json
 HOOK=/var/lib/webosbrew/init.d/60-clockwx
-LOCK=/tmp/clockwx-apply.lock
+LOCK=/run/clockwx-apply.lock
+REREAD_IPK=$STATE_DIR/reread.ipk
 SAM=luna://com.webos.applicationManager
 BLOCK_SCHEMA=/etc/palm/schemas/sam/applicationManager.blockSystemApp.schema
 WEB_TYPE='"type": *"web"'
@@ -23,7 +24,7 @@ sam_call() { luna_call "$SAM/$1" "$2" "$3"; }
 
 sam_reports() {
     i=0
-    while [ "$i" -lt 20 ]; do
+    while [ "$i" -lt 10 ]; do
         sam_call getAppInfo "{\"id\":\"$APP_ID\"}" "$1" && return 0
         i=$((i + 1))
         sleep 1
@@ -45,9 +46,10 @@ release_block() {
 }
 
 request_reload() {
-    echo "not an ipk" > /tmp/clockwx-reread.ipk
+    mkdir -p "$STATE_DIR"
+    echo "not an ipk" > "$REREAD_IPK"
     luna_call "luna://com.webos.appInstallService/dev/install" \
-        "{\"id\":\"$APP_ID\",\"ipkUrl\":\"/tmp/clockwx-reread.ipk\",\"subscribe\":false}" . || true
+        "{\"id\":\"$APP_ID\",\"ipkUrl\":\"$REREAD_IPK\",\"subscribe\":false}" . || true
 }
 
 sam_reread_by_block() {
@@ -80,6 +82,7 @@ take_lock() {
         exit 1
     fi
     trap 'rmdir "$LOCK" 2>/dev/null' EXIT
+    trap 'exit 1' INT TERM HUP
 }
 
 restore_settings() {
@@ -182,7 +185,8 @@ show() {
     if luna_call luna://com.webos.service.tvpower/power/turnOnScreenSaver '{}' '"returnValue": *true'; then
         say "[+] Showing the screensaver"
     else
-        say "[-] The TV didn't start the screensaver: $reply"
+        echo "turnOnScreenSaver: $reply" >&2
+        say "[-] The TV didn't start the screensaver. Try again in a moment."
         exit 1
     fi
 }
