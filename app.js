@@ -9,7 +9,7 @@
 
   var settings = Lib.normalizeSettings(null);
   var sys = { screensaver: "unknown", autostart: false, otherHooks: "" };
-  var focus = 0, busy = false, saveTimer = 0, previewTimer = 0, statusTimer = 0, triedUpdate = false;
+  var focus = 0, busy = false, saveTimer = 0, previewTimer = 0, statusTimer = 0, triedUpdate = false, saveFailed = false;
   var bridges = [];
 
   function $(id) { return document.getElementById(id); }
@@ -57,10 +57,14 @@
     var s = $("status");
     s.textContent = text;
     s.className = isError ? "err" : "";
-    if (text && !isError) statusTimer = setTimeout(function () { s.textContent = ""; }, STATUS_CLEAR_MS);
+    if (text && !isError && !busy) statusTimer = setTimeout(function () { s.textContent = ""; }, STATUS_CLEAR_MS);
   }
 
-  function hint(text) { $("hint").textContent = text; }
+  function hintText() {
+    if (sys.screensaver === "other") return "Another app's screensaver is in use. Select Screensaver to switch to Clock & WX.";
+    if (sys.otherHooks && !sys.autostart) return "Another screensaver app takes over again when the TV restarts. Turn on Start at boot to keep Clock & WX.";
+    return settings.location ? "" : "Choose a city to show the weather.";
+  }
 
   function rotateLabel(v) {
     if (!v) return "Never";
@@ -69,7 +73,7 @@
   }
 
   function screensaverLabel() {
-    return { clockwx: "Clock & WX", outdated: "Clock & WX (updating)", stock: "LG default", other: "Another app", unknown: "Checking…" }[sys.screensaver];
+    return { clockwx: "Clock & WX", outdated: "Clock & WX (old version)", stock: "LG default", other: "Another app", unknown: "Checking…" }[sys.screensaver];
   }
 
   function segmentUnused() { return settings.face !== "segment" && !settings.rotateMinutes; }
@@ -104,6 +108,7 @@
     var idx = Lib.FACES.map(function (f) { return f[0]; }).indexOf(settings.face);
     $("caption").textContent = (idx + 1) + " of " + Lib.FACES.length + " · " + Lib.FACES[idx][1] +
       (settings.rotateMinutes ? " · then the next style " + rotateLabel(settings.rotateMinutes).toLowerCase() : "");
+    $("hint").textContent = hintText();
     $("keys").textContent = ROWS[focus].values ? "◀ ▶ Change · ▲ ▼ Move · Back Exit" : "OK Select · ▲ ▼ Move · Back Exit";
   }
 
@@ -122,7 +127,8 @@
     return runScript("save " + base64(JSON.stringify(settings))).then(function (r) {
       var ok = r.returnValue !== false;
       if (!ok) status("Couldn't save your settings. Try again, or restart the TV.", true);
-      else if ($("status").className === "err") status("");
+      else if (saveFailed) status("");
+      saveFailed = !ok;
       return ok;
     });
   }
@@ -152,9 +158,6 @@
         triedUpdate = true;
         return longTask("Updating Clock & WX…", "apply");
       }
-      if (sys.screensaver === "other") hint("Another app's screensaver is in use. Select Screensaver to switch to Clock & WX.");
-      else if (sys.otherHooks && !sys.autostart) hint("Another screensaver app takes over again when the TV restarts. Turn on Start at boot to keep Clock & WX.");
-      else hint(settings.location ? "" : "Choose a city to show the weather.");
       render();
     });
   }
@@ -259,7 +262,6 @@
     settings.location = Lib.normalizeSettings({ location: { name: r.name, region: r.admin1 || r.country || "", lat: r.latitude, lon: r.longitude } }).location;
     closeSearch();
     status("");
-    if (/^Choose a city/.test($("hint").textContent)) hint("");
     render();
     refreshPreview();
     save();
@@ -311,7 +313,6 @@
     settings = Lib.normalizeSettings(raw);
     if (!settings.location) {
       focus = ROWS.map(function (x) { return x.id; }).indexOf("location");
-      hint("Choose a city to show the weather.");
     }
     render();
     refreshPreview();
