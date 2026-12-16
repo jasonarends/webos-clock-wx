@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>Clock &amp; WX</title>
+<link rel="stylesheet" href="app.css">
+</head><body>
+<main>
+  <section class="menu">
+    <h1>Clock <span>&amp;</span> WX</h1>
+    <p class="lede">A clock and weather screensaver.</p>
+    <ul id="rows"></ul>
+    <p id="status" role="status"></p>
+  </section>
+  <section class="preview">
+    <div class="frame"><iframe id="preview" title="Screensaver preview" tabindex="-1"></iframe></div>
+    <p id="caption"></p>
+  </section>
+</main>
+<div id="search" hidden>
+  <div class="panel">
+    <h2>Choose a city</h2>
+    <input id="query" type="text" placeholder="City name" autocomplete="off">
+    <ul id="results"></ul>
+    <p class="hint">Type a city and press Enter, then pick a result. Press Back to close.</p>
+  </div>
+</div>
+<script src="assets/lib.js"></script>
+<script src="app.js"></script>
+</body></html>

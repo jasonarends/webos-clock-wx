@@ -1,0 +1,155 @@
+var Lib = (function () {
+  "use strict";
+
+  var FACES = [
+    ["hairline", "Hairline"], ["ink", "Ink"], ["roll", "Roll"], ["dial", "Dial"], ["split", "Split"], ["words", "Words"],
+    ["rings", "Rings"], ["segment", "Segment"], ["horizon", "Horizon"], ["atmos", "Atmosphere"], ["board", "Board"], ["almanac", "Almanac"]
+  ];
+  var SEG_COLORS = [
+    ["amber", "Amber", "#ffb347"], ["red", "Red", "#ff4a3d"], ["green", "Green", "#5dff8a"], ["cyan", "Cyan", "#5fe3ff"],
+    ["blue", "Blue", "#6f8dff"], ["violet", "Violet", "#c07bff"], ["white", "White", "#f2f2f2"]
+  ];
+  var ROTATE_MINUTES = [0, 15, 60, 180];
+
+  var WMO = {
+    0: ["Clear", "clear"], 1: ["Mostly clear", "partly"], 2: ["Partly cloudy", "partly"], 3: ["Overcast", "cloud"],
+    45: ["Fog", "fog"], 48: ["Freezing fog", "fog"],
+    51: ["Light drizzle", "rain"], 53: ["Drizzle", "rain"], 55: ["Heavy drizzle", "rain"],
+    56: ["Freezing drizzle", "sleet"], 57: ["Freezing drizzle", "sleet"],
+    61: ["Light rain", "rain"], 63: ["Rain", "rain"], 65: ["Heavy rain", "rain"],
+    66: ["Freezing rain", "sleet"], 67: ["Freezing rain", "sleet"],
+    71: ["Light snow", "snow"], 73: ["Snow", "snow"], 75: ["Heavy snow", "snow"], 77: ["Snow grains", "snow"],
+    80: ["Showers", "rain"], 81: ["Showers", "rain"], 82: ["Heavy showers", "rain"],
+    85: ["Snow showers", "snow"], 86: ["Snow showers", "snow"],
+    95: ["Thunderstorm", "storm"], 96: ["Thunderstorm, hail", "storm"], 99: ["Thunderstorm, hail", "storm"]
+  };
+
+  var DEFAULTS = { face: "hairline", rotateMinutes: 0, segColor: "amber", units: "F", location: null };
+
+  function ids(list) { return list.map(function (x) { return x[0]; }); }
+  function isNum(x, lo, hi) { return typeof x === "number" && isFinite(x) && x >= lo && x <= hi; }
+
+  /** Returns a complete settings object, replacing each missing or invalid field of `raw` with its default. */
+  function normalizeSettings(raw) {
+    var r = raw && typeof raw === "object" ? raw : {}, out = {};
+    out.face = ids(FACES).indexOf(r.face) >= 0 ? r.face : DEFAULTS.face;
+    out.rotateMinutes = ROTATE_MINUTES.indexOf(r.rotateMinutes) >= 0 ? r.rotateMinutes : DEFAULTS.rotateMinutes;
+    out.segColor = ids(SEG_COLORS).indexOf(r.segColor) >= 0 ? r.segColor : DEFAULTS.segColor;
+    out.units = r.units === "C" ? "C" : "F";
+    var l = r.location;
+    out.location = l && typeof l.name === "string" && isNum(l.lat, -90, 90) && isNum(l.lon, -180, 180) ?
+      { name: l.name.slice(0, 60), lat: l.lat, lon: l.lon } : null;
+    return out;
+  }
+
+  /** Returns the face shown at `date`: the chosen face, or with rotation on, the one whose turn it is. */
+  function faceAt(settings, date) {
+    var list = ids(FACES), start = list.indexOf(settings.face);
+    if (!settings.rotateMinutes) return settings.face;
+    var slot = Math.floor(date.getTime() / 60000 / settings.rotateMinutes);
+    return list[(start + slot) % list.length];
+  }
+
+  /** Returns the Open-Meteo forecast URL for a place, in Fahrenheit when `units` is "F". */
+  function forecastUrl(lat, lon, units) {
+    return "https://api.open-meteo.com/v1/forecast?latitude=" + lat + "&longitude=" + lon +
+      "&current=temperature_2m,weather_code,is_day,cloud_cover" +
+      "&daily=temperature_2m_max,temperature_2m_min,weather_code,sunrise,sunset&forecast_days=6&timezone=auto" +
+      (units === "F" ? "&temperature_unit=fahrenheit" : "");
+  }
+
+  /** Returns the Open-Meteo geocoding search URL for a city name. */
+  function geocodeUrl(name) {
+    return "https://geocoding-api.open-meteo.com/v1/search?count=8&language=en&format=json&name=" + encodeURIComponent(name);
+  }
+
+  /** Returns the weather state the faces read, built from an Open-Meteo forecast response. */
+  function parseForecast(j) {
+    var d = j.daily;
+    return {
+      temp: j.current.temperature_2m, code: j.current.weather_code, isDay: j.current.is_day === 1, cloud: j.current.cloud_cover,
+      hi: d.temperature_2m_max[0], lo: d.temperature_2m_min[0],
+      days: d.time.map(function (t, i) { return { date: t, hi: d.temperature_2m_max[i], lo: d.temperature_2m_min[i], code: d.weather_code[i] }; }),
+      sunrise: new Date(d.sunrise[0]), sunset: new Date(d.sunset[0])
+    };
+  }
+
+  /** Returns the label and icon kind for a WMO weather code; clear and partly cloudy turn to the night icon after dark. */
+  function condition(code, isDay) {
+    var c = WMO[code] || ["", "cloud"], kind = c[1];
+    if (isDay === false && (kind === "clear" || kind === "partly")) kind = "night";
+    return { label: c[0], kind: kind };
+  }
+
+  /** Returns the 12-hour clock parts of a date. */
+  function clockParts(d) {
+    var h = d.getHours(), m = d.getMinutes();
+    return { h12: String(h % 12 || 12), mm: (m < 10 ? "0" : "") + m, ap: h < 12 ? "AM" : "PM", h: h, m: m, s: d.getSeconds() };
+  }
+
+  var NUM = ["twelve", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve"];
+  var MINS = ["", "five", "ten", "quarter", "twenty", "twenty-five"];
+
+  /** Returns the time as words to the nearest five minutes, such as ["Almost", "ten", "past", "four", "in the afternoon"]. */
+  function phrase(h, m) {
+    var r = Math.round(m / 5) * 5, hr = h % 12, words;
+    var next = NUM[(hr + 1) % 12 || 12], now = NUM[hr || 12];
+    if (r === 0 || r === 60) words = [(r === 60 ? next : now), "o'clock"];
+    else if (r === 15) words = ["quarter", "past", now];
+    else if (r === 30) words = ["half", "past", now];
+    else if (r === 45) words = ["quarter", "to", next];
+    else if (r < 30) words = [MINS[r / 5], "past", now];
+    else words = [MINS[(60 - r) / 5], "to", next];
+    var approx = r === m ? "It's" : (r > m ? "Almost" : "Just after");
+    var hh = (r > 30 ? h + 1 : h) % 24;
+    if ((r === 0 || r === 60) && (hh === 0 || hh === 12)) return [approx, hh === 0 ? "midnight" : "noon"];
+    var part = hh < 5 ? "at night" : hh < 12 ? "in the morning" : hh < 17 ? "in the afternoon" : hh < 21 ? "in the evening" : "at night";
+    return [approx].concat(words, [part]);
+  }
+
+  /** Returns the common name of a moon phase given as 0 (new) to 1. */
+  function phaseName(p) {
+    return p < .03 || p > .97 ? "New moon" : p < .22 ? "Waxing crescent" : p < .28 ? "First quarter" : p < .47 ? "Waxing gibbous" :
+      p < .53 ? "Full moon" : p < .72 ? "Waning gibbous" : p < .78 ? "Last quarter" : "Waning crescent";
+  }
+
+  var SKY = [
+    [-18, ["#03050b", "#070b16"]], [-12, ["#070a18", "#111a33"]], [-6, ["#141032", "#4a2c55"]], [-2, ["#1c1a45", "#a8504a"]],
+    [3, ["#22305a", "#d07a50"]], [10, ["#123056", "#4f7fa8"]], [25, ["#0e2a4c", "#3a6f9c"]]
+  ];
+
+  /** Returns a blend of two #rrggbb colors, `k` of the way from `a` to `b`. */
+  function mix(a, b, k) {
+    var x = parseInt(a.slice(1), 16), y = parseInt(b.slice(1), 16), out = "#";
+    for (var sh = 16; sh >= 0; sh -= 8) {
+      var v = Math.round(((x >> sh) & 255) * (1 - k) + ((y >> sh) & 255) * k);
+      out += (v < 16 ? "0" : "") + v.toString(16);
+    }
+    return out;
+  }
+
+  /** Returns the [top, horizon] sky colors for a sun altitude in degrees. */
+  function skyColors(alt) {
+    if (alt <= SKY[0][0]) return SKY[0][1];
+    for (var i = 0; i < SKY.length - 1; i++) if (alt < SKY[i + 1][0]) {
+      var k = (alt - SKY[i][0]) / (SKY[i + 1][0] - SKY[i][0]);
+      return [mix(SKY[i][1][0], SKY[i + 1][1][0], k), mix(SKY[i][1][1], SKY[i + 1][1][1], k)];
+    }
+    return SKY[SKY.length - 1][1];
+  }
+
+  /** Returns the [x, y] screen position in percent of a sky object seen facing south: east on the left, the horizon at 72%. */
+  function skyPos(az, alt) {
+    var x = 8 + 84 * Math.min(1, Math.max(0, (az - 60) / 240));
+    var y = 72 - 62 * Math.min(1, Math.max(0, alt / 70));
+    return [x, y];
+  }
+
+  return {
+    FACES: FACES, SEG_COLORS: SEG_COLORS, ROTATE_MINUTES: ROTATE_MINUTES, DEFAULTS: DEFAULTS,
+    normalizeSettings: normalizeSettings, faceAt: faceAt, forecastUrl: forecastUrl, geocodeUrl: geocodeUrl,
+    parseForecast: parseForecast, condition: condition, clockParts: clockParts, phrase: phrase, phaseName: phaseName,
+    mix: mix, skyColors: skyColors, skyPos: skyPos
+  };
+})();
+if (typeof module !== "undefined") module.exports = Lib;

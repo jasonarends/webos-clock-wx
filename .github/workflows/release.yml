@@ -1,0 +1,31 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "22"
+      - run: npm test
+      - run: sudo apt-get install -y --no-install-recommends imagemagick
+      - name: Check the tag matches the app version
+        run: |
+          version=$(sed -n 's/.*"version": *"\([^"]*\)".*/\1/p' appinfo.json)
+          if [ "v$version" != "$GITHUB_REF_NAME" ]; then
+            echo "Tag $GITHUB_REF_NAME doesn't match appinfo.json version $version. Bump the version files or retag." >&2
+            exit 1
+          fi
+      - run: tools/package.sh dist
+      - run: (cd dist && sha256sum ./*.ipk > SHA256SUMS)
+      - run: gh release create "$GITHUB_REF_NAME" dist/*.ipk dist/SHA256SUMS --generate-notes
+        env:
+          GH_TOKEN: ${{ github.token }}

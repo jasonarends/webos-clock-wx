@@ -1,0 +1,70 @@
+"use strict";
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const Lib = require("../assets/lib.js");
+
+test("normalizeSettings fills every field from defaults", () => {
+  assert.deepEqual(Lib.normalizeSettings(null), Lib.DEFAULTS);
+  assert.deepEqual(Lib.normalizeSettings("nope"), Lib.DEFAULTS);
+});
+
+test("normalizeSettings keeps valid values and drops invalid ones", () => {
+  const s = Lib.normalizeSettings({ face: "segment", rotateMinutes: 15, segColor: "cyan", units: "C",
+    location: { name: "Kansas City", lat: 39.1, lon: -94.58 } });
+  assert.deepEqual(s, { face: "segment", rotateMinutes: 15, segColor: "cyan", units: "C",
+    location: { name: "Kansas City", lat: 39.1, lon: -94.58 } });
+  const bad = Lib.normalizeSettings({ face: "nope", rotateMinutes: 7, segColor: "pink", units: "K",
+    location: { name: "X", lat: 200, lon: 0 } });
+  assert.deepEqual(bad, Lib.DEFAULTS);
+});
+
+test("faceAt returns the chosen face when rotation is off", () => {
+  assert.equal(Lib.faceAt({ face: "words", rotateMinutes: 0 }, new Date()), "words");
+});
+
+test("faceAt moves to the next face each rotation period", () => {
+  const s = { face: "almanac", rotateMinutes: 60 };
+  const a = Lib.faceAt(s, new Date(3600000 * 100));
+  const b = Lib.faceAt(s, new Date(3600000 * 101));
+  const ids = Lib.FACES.map((f) => f[0]);
+  assert.equal((ids.indexOf(a) + 1) % ids.length, ids.indexOf(b));
+});
+
+test("condition never returns a bare code", () => {
+  assert.deepEqual(Lib.condition(3, true), { label: "Overcast", kind: "cloud" });
+  assert.deepEqual(Lib.condition(0, false), { label: "Clear", kind: "night" });
+  assert.deepEqual(Lib.condition(1234, true), { label: "", kind: "cloud" });
+});
+
+test("phrase reads the time to the nearest five minutes", () => {
+  assert.deepEqual(Lib.phrase(16, 10), ["It's", "ten", "past", "four", "in the afternoon"]);
+  assert.deepEqual(Lib.phrase(16, 8), ["Almost", "ten", "past", "four", "in the afternoon"]);
+  assert.deepEqual(Lib.phrase(9, 44), ["Almost", "quarter", "to", "ten", "in the morning"]);
+  assert.deepEqual(Lib.phrase(11, 59), ["Almost", "noon"]);
+  assert.deepEqual(Lib.phrase(0, 1), ["Just after", "midnight"]);
+  assert.deepEqual(Lib.phrase(20, 30), ["It's", "half", "past", "eight", "in the evening"]);
+});
+
+test("forecastUrl asks for Fahrenheit only in F", () => {
+  assert.match(Lib.forecastUrl(1, 2, "F"), /temperature_unit=fahrenheit/);
+  assert.doesNotMatch(Lib.forecastUrl(1, 2, "C"), /temperature_unit/);
+});
+
+test("parseForecast reads current and daily values", () => {
+  const wx = Lib.parseForecast({
+    current: { temperature_2m: 47.2, weather_code: 3, is_day: 1, cloud_cover: 91 },
+    daily: { time: ["2026-12-16"], temperature_2m_max: [50], temperature_2m_min: [30], weather_code: [3],
+      sunrise: ["2026-12-16T07:30"], sunset: ["2026-12-16T16:57"] }
+  });
+  assert.equal(wx.temp, 47.2);
+  assert.equal(wx.isDay, true);
+  assert.equal(wx.cloud, 91);
+  assert.equal(wx.days.length, 1);
+  assert.equal(wx.sunset.getHours(), 16);
+});
+
+test("skyColors blends between stops and clamps at the ends", () => {
+  assert.deepEqual(Lib.skyColors(-40), ["#03050b", "#070b16"]);
+  assert.deepEqual(Lib.skyColors(60), ["#0e2a4c", "#3a6f9c"]);
+  assert.equal(Lib.mix("#000000", "#ffffff", 0.5), "#808080");
+});

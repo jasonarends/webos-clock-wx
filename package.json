@@ -1,0 +1,10 @@
+{
+  "name": "webos-clock-wx",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Clock and weather screensaver for LG webOS TVs",
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test test/"
+  }
+}
