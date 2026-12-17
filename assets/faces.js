@@ -434,6 +434,7 @@ var Faces = (function () {
       var color = Lib.SEG_COLORS.filter(function (c) { return c[0] === set.segColor; })[0] || Lib.SEG_COLORS[0];
       f.querySelector(".segment").style.setProperty("--seg", color[2]);
       var timers = [], idle = 0, moving = false, last = "";
+      var FAIL = [false, true, false, true, false], REVIVE = FAIL.map(function (on) { return !on; }), FAIL_MS = FAIL.length * BLINK_MS;
       function lit(root) { return [].slice.call((root || f).querySelectorAll(".seg:not(.off), .ind i:not(.off)")); }
       function shuffle(a) {
         for (var i = a.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)), t = a[i]; a[i] = a[j]; a[j] = t; }
@@ -441,18 +442,21 @@ var Faces = (function () {
       }
       function blinks(n, delayMs, states) {
         states.forEach(function (on, i) {
-          timers.push(setTimeout(function () { n.classList.toggle("dark", !on); }, delayMs + i * BLINK_MS));
+          var id = setTimeout(function () {
+            timers.splice(timers.indexOf(id), 1);
+            n.classList.toggle("dark", !on);
+          }, delayMs + i * BLINK_MS);
+          timers.push(id);
         });
       }
       function flicker(nodes) {
-        nodes.forEach(function (n, i) { blinks(n, i * FLICKER_MS / nodes.length, [false, true]); });
+        nodes.forEach(function (n, i) { blinks(n, i * (FLICKER_MS - BLINK_MS) / nodes.length, [false, true]); });
       }
       function flickerLater() {
         idle = setTimeout(function () {
           if (!moving) {
-            timers = [];
-            var all = shuffle(lit());
-            flicker(all.slice(0, Math.ceil(all.length * (FLICKER_SHARE + Math.random() * (1 - FLICKER_SHARE)))));
+            var pool = shuffle(lit());
+            flicker(pool.slice(0, Math.ceil(pool.length * (FLICKER_SHARE + Math.random() * (1 - FLICKER_SHARE)))));
           }
           flickerLater();
         }, FLICKER_EVERY_MS[0] + Math.random() * (FLICKER_EVERY_MS[1] - FLICKER_EVERY_MS[0]));
@@ -462,13 +466,16 @@ var Faces = (function () {
       return {
         exit: function () {
           moving = true;
-          units().forEach(function (n) { blinks(n, stagger(FAIL_SPREAD_MS), [false, true, false, true, false]); });
-          return FAIL_SPREAD_MS + 5 * BLINK_MS + HOLD_MS;
+          timers.forEach(clearTimeout);
+          timers = [];
+          [].forEach.call(f.querySelectorAll(".dark"), function (n) { n.classList.remove("dark"); });
+          units().forEach(function (n) { blinks(n, stagger(FAIL_SPREAD_MS), FAIL); });
+          return FAIL_SPREAD_MS + FAIL_MS + HOLD_MS;
         },
         enter: function () {
-          units().forEach(function (n) { n.classList.add("dark"); blinks(n, stagger(FAIL_SPREAD_MS), [true, false, true, false, true]); });
-          timers.push(setTimeout(function () { moving = false; }, FAIL_SPREAD_MS + 5 * BLINK_MS));
-          return FAIL_SPREAD_MS + 5 * BLINK_MS;
+          units().forEach(function (n) { n.classList.add("dark"); blinks(n, stagger(FAIL_SPREAD_MS), REVIVE); });
+          timers.push(setTimeout(function () { moving = false; }, FAIL_SPREAD_MS + FAIL_MS));
+          return FAIL_SPREAD_MS + FAIL_MS;
         },
         stop: function () { clearTimeout(idle); timers.forEach(clearTimeout); },
         tick: function (p) {
@@ -479,7 +486,6 @@ var Faces = (function () {
             (pm ? "" : "off") + '"></i><span>PM</span></div></div>' + segText(h + ":" + p.mm, 1.7);
           var groups = tr.querySelectorAll("svg > g"), changed = [];
           for (var i = 0; i < groups.length; i++) if (last[i] !== s[i]) changed = changed.concat(lit(groups[i]));
-          if (!moving) timers = [];
           flicker(changed);
           last = s;
         },
