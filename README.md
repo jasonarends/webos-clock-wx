@@ -105,7 +105,7 @@ The TV talks only to Open-Meteo, for the forecast and city search. Requests incl
 
 - To run the tests, run `npm test`. It uses `node --test` and has no dependencies.
 - To build the `.ipk`, run `tools/package.sh [OUTDIR]`. `OUTDIR` defaults to `dist`. It needs `ar`, `tar`, and ImageMagick `convert`.
-- The versions in `appinfo.json`, `assets/appinfo.json`, and `package.json` must match. The build fails otherwise.
+- The versions in `appinfo.json` and `assets/appinfo.json` must match. The build fails otherwise.
 - To release, push a tag such as `vX.Y.Z`. The tag must match the `appinfo.json` version. The Release workflow runs the tests, builds the `.ipk`, and attaches it and `SHA256SUMS` to a GitHub release. The workflow also runs `tools/repo-index.js` to build `apps.json`, which includes the `.ipk` SHA-256, and deploys it to GitHub Pages as the Homebrew Channel repository index.
 
 ## Credits and license

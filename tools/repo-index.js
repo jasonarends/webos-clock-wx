@@ -5,7 +5,7 @@ const crypto = require('node:crypto');
 const path = require('node:path');
 
 const REPO = 'https://github.com/jasonarends/webos-clock-wx';
-const SHORT_DESCRIPTION = 'Clock and weather screensaver with 12 styles. Needs a rooted TV.';
+const SHORT_DESCRIPTION = 'Clock and weather screensaver with animated styles, live weather, and the real sun and moon. Needs a rooted TV.';
 
 /**
  * Builds a Homebrew Channel repository index that lists one app with its manifest inline.
