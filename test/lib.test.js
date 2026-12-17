@@ -37,15 +37,27 @@ test("condition never returns a bare code", () => {
 });
 
 test("phrase reads the time to the nearest five minutes", () => {
-  assert.deepEqual(Lib.phrase(16, 10), ["It's", "ten", "past", "four", "in the afternoon"]);
-  assert.deepEqual(Lib.phrase(16, 8), ["Almost", "ten", "past", "four", "in the afternoon"]);
-  assert.deepEqual(Lib.phrase(9, 44), ["Almost", "quarter", "to", "ten", "in the morning"]);
-  assert.deepEqual(Lib.phrase(11, 59), ["Almost", "noon"]);
-  assert.deepEqual(Lib.phrase(0, 1), ["Just after", "midnight"]);
-  assert.deepEqual(Lib.phrase(20, 30), ["It's", "half", "past", "eight", "in the evening"]);
-  assert.deepEqual(Lib.phrase(11, 35), ["It's", "twenty-five", "to", "twelve", "in the morning"]);
-  assert.deepEqual(Lib.phrase(16, 45), ["It's", "quarter", "to", "five", "in the afternoon"]);
-  assert.deepEqual(Lib.phrase(16, 58), ["Almost", "five", "o'clock", "in the afternoon"]);
+  assert.deepEqual(Lib.phrase(16, 10).slice(1), ["ten", "past", "four", "in the afternoon"]);
+  assert.deepEqual(Lib.phrase(16, 8).slice(1), ["ten", "past", "four", "in the afternoon"]);
+  assert.deepEqual(Lib.phrase(9, 44).slice(1), ["quarter", "to", "ten", "in the morning"]);
+  assert.deepEqual(Lib.phrase(11, 59).slice(1), ["noon"]);
+  assert.deepEqual(Lib.phrase(0, 1).slice(1), ["midnight"]);
+  assert.deepEqual(Lib.phrase(20, 30).slice(1), ["half", "past", "eight", "in the evening"]);
+  assert.deepEqual(Lib.phrase(11, 35).slice(1), ["twenty-five", "to", "twelve", "in the morning"]);
+  assert.deepEqual(Lib.phrase(16, 45).slice(1), ["quarter", "to", "five", "in the afternoon"]);
+  assert.deepEqual(Lib.phrase(16, 58).slice(1), ["five", "o'clock", "in the afternoon"]);
+});
+
+test("phrase leads with a word that matches how far the time is from the rounded five minutes", () => {
+  const seen = new Set();
+  for (let h = 0; h < 24; h++) {
+    for (let m = 0; m < 60; m++) {
+      const lead = Lib.phrase(h, m)[0], off = m - Math.round(m / 5) * 5;
+      assert.ok(Lib.LEADS[off].includes(lead), `${h}:${m} led with ${lead}`);
+      seen.add(off + lead);
+    }
+  }
+  for (const off of Object.keys(Lib.LEADS)) for (const lead of Lib.LEADS[off]) assert.ok(seen.has(off + lead), `${lead} never used for offset ${off}`);
 });
 
 test("forecastUrl asks for Fahrenheit only in F", () => {

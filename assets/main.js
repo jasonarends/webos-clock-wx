@@ -6,7 +6,8 @@
   var preview = params.has("preview");
   var state = { settings: null, wx: null, lat: 0, lon: 0 };
   var faceEl = document.getElementById("face"), bgEl = document.getElementById("bg");
-  var cur = null, curName = "", driftX = 0, driftY = 0, wxTimer = 0;
+  var FADE_MS = 3000, FADE_HOLD_MS = 1000, PIECE_MS = 700, PIECE_SPREAD_MS = 1400, MOVE_AT_SECOND = 30;
+  var cur = null, curName = "", driftX = 0, driftY = 0, wxTimer = 0, moveTimers = [], movedMinute = -1;
 
   function loadSettings(done) {
     if (preview) {
@@ -62,16 +63,73 @@
     faceEl.style.transform = "translate(-50%,-50%) translate(" + driftX * k + "px," + driftY * k + "px)";
   }
 
-  function drift() {
+  function later(ms, fn) { moveTimers.push(setTimeout(fn, ms)); }
+
+  function cancelMove() {
+    moveTimers.forEach(clearTimeout);
+    moveTimers = [];
+    faceEl.style.transition = "";
+  }
+
+  function jump() {
     driftX = (Math.random() - .5) * 360;
     driftY = (Math.random() - .5) * 220;
+    faceEl.style.transition = "none";
     center();
+    void faceEl.offsetWidth;
+    faceEl.style.transition = "";
+  }
+
+  function fadePieces(pieces, opacity) {
+    pieces.forEach(function (p) {
+      p.style.transition = "opacity " + PIECE_MS + "ms ease-in-out " + Math.round(Math.random() * PIECE_SPREAD_MS) + "ms";
+      p.style.opacity = opacity;
+    });
+  }
+
+  var MOVES = {
+    slide: function () {
+      driftX = (Math.random() - .5) * 360;
+      driftY = (Math.random() - .5) * 220;
+      center();
+    },
+    fade: function () {
+      faceEl.style.transition = "opacity " + FADE_MS + "ms ease-in-out";
+      faceEl.style.opacity = 0;
+      later(FADE_MS + FADE_HOLD_MS, function () {
+        jump();
+        faceEl.style.transition = "opacity " + FADE_MS + "ms ease-in-out";
+        faceEl.style.opacity = 1;
+        later(FADE_MS, cancelMove);
+      });
+    },
+    scatter: function () {
+      var gone = [].slice.call(faceEl.querySelectorAll(cur.pieces)), all = PIECE_MS + PIECE_SPREAD_MS;
+      fadePieces(gone, 0);
+      later(all + 300, function () {
+        jump();
+        var back = [].slice.call(faceEl.querySelectorAll(cur.pieces));
+        back.forEach(function (p) { p.style.transition = "none"; p.style.opacity = 0; });
+        void faceEl.offsetWidth;
+        fadePieces(back, "");
+        later(all, function () { back.forEach(function (p) { p.style.transition = ""; }); });
+      });
+    }
+  };
+
+  function move(p) {
+    var minute = p.h * 60 + p.m;
+    if (p.s < MOVE_AT_SECOND || minute === movedMinute) return;
+    movedMinute = minute;
+    cancelMove();
+    MOVES[cur.move || "slide"]();
   }
 
   function show(name) {
     curName = name;
     faceEl.style.opacity = 0;
     bgEl.style.opacity = 0;
+    cancelMove();
     setTimeout(function () {
       if (cur && cur.stop) cur.stop();
       cur = Faces.create(name, { face: faceEl, bg: bgEl, state: state });
@@ -96,9 +154,12 @@
     show(wanted());
     setInterval(function () {
       if (wanted() !== curName) show(wanted());
-      else if (cur) cur.tick(Lib.clockParts(new Date()));
+      else if (cur) {
+        var p = Lib.clockParts(new Date());
+        cur.tick(p);
+        move(p);
+      }
     }, 1000);
-    setInterval(drift, 60000);
   }
 
   if (!preview) {

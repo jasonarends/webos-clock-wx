@@ -132,7 +132,10 @@ var Faces = (function () {
    * @param {string} name A face id from Lib.FACES.
    * @param {{face: Element, bg: Element, state: Object}} env The face and background layers, and the
    *     shared state with `settings`, `wx` (null until the first forecast), `lat` and `lon`.
-   * @return {{tick: function(Object), wx: function(), stop: (function()|undefined), driftScale: (number|undefined), anchorY: (number|undefined)}}
+   * @return {{tick: function(Object), wx: function(), stop: (function()|undefined), driftScale: (number|undefined), anchorY: (number|undefined),
+   *     move: (string|undefined), pieces: (string|undefined)}} `move` names how the face shifts each minute against burn-in:
+   *     "slide" (the default), "fade" (the whole face fades out and back in), or "scatter" (the elements that `pieces`
+   *     selects fade out and back in one by one, in random order).
    */
   function create(name, env) {
     var st = env.state, set = st.settings;
@@ -160,6 +163,8 @@ var Faces = (function () {
       var f = el('<div class="hairline"><div class="time"></div><div class="wx"></div></div>');
       var tEl = f.querySelector(".time"), last = "";
       return {
+        move: "scatter",
+        pieces: ".ch, .ap, .wx > *",
         tick: function (p) {
           var s = p.h12 + ":" + p.mm;
           if (s === last) return;
@@ -183,6 +188,8 @@ var Faces = (function () {
       var f = el('<div class="ink"><svg class="digits"></svg><div class="side"></div></div>');
       var svg = f.querySelector("svg"), last = "";
       var face = {
+        move: "scatter",
+        pieces: "svg.digits g, .side > div",
         tick: function (p) {
           var s = p.h12 + ":" + p.mm;
           if (s === last) return;
@@ -223,6 +230,8 @@ var Faces = (function () {
         lastLen = n;
       }
       return {
+        move: "scatter",
+        pieces: ".col, .colon, .ap, .wx > div",
         tick: function (p) {
           var s = p.h12 + p.mm;
           if (s.length !== lastLen) build(s.length);
@@ -414,6 +423,7 @@ var Faces = (function () {
       paintSky(sky, 100, .75);
       return {
         driftScale: .6,
+        move: "fade",
         tick: function (p) {
           f.querySelector(".t").textContent = p.h12 + ":" + p.mm;
           if (p.s === 0) paintSky(sky, 100, .75);

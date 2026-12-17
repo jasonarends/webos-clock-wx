@@ -14,7 +14,7 @@ html, body { margin: 0; width: 100%; height: 100%; background: #000; color: #e8e
 .hairline .time { font-weight: 140; font-size: 230px; line-height: 1; letter-spacing: -2px; }
 .hairline .time .ap { font-size: 56px; letter-spacing: 2px; vertical-align: 128px; margin-left: 14px; font-weight: 300; }
 .hairline .ch { display: inline-block; }
-.hairline .in { animation: focus 1.6s cubic-bezier(.2,.7,.2,1) both; }
+.hairline .in { animation: focus 1.6s cubic-bezier(.2,.7,.2,1) backwards; }
 @keyframes focus { from { filter: blur(26px); opacity: 0; transform: scale(1.06); } to { filter: blur(0); opacity: 1; transform: none; } }
 .hairline .wx { margin-top: 26px; font-size: 34px; font-weight: 300; opacity: .8; display: flex; gap: 20px; align-items: center; justify-content: center; }
 .hairline .wx .icon { width: 46px; height: 46px; }

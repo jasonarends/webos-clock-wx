@@ -89,8 +89,18 @@ var Lib = (function () {
 
   var NUM = ["twelve", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve"];
   var MINS = ["", "five", "ten", "quarter", "twenty", "twenty-five"];
+  var LEADS = {
+    "-2": ["Almost", "Nearly", "Close to"],
+    "-1": ["Almost", "Nearly", "Coming up on"],
+    "0": ["It's", "Exactly", "Right at"],
+    "1": ["Just after", "A touch after", "Shortly after"],
+    "2": ["Just after", "A little after", "Shortly after"]
+  };
 
-  /** Returns the time as words to the nearest five minutes, such as ["Almost", "ten", "past", "four", "in the afternoon"]. */
+  /**
+   * Returns the time as words to the nearest five minutes, such as ["Nearly", "ten", "past", "four", "in the afternoon"].
+   * The lead word depends on how far the time is from the rounded five minutes, and varies from minute to minute.
+   */
   function phrase(h, m) {
     var r = Math.round(m / 5) * 5, hr = h % 12, words;
     var next = NUM[(hr + 1) % 12 || 12], now = NUM[hr || 12];
@@ -100,7 +110,7 @@ var Lib = (function () {
     else if (r === 45) words = ["quarter", "to", next];
     else if (r < 30) words = [MINS[r / 5], "past", now];
     else words = [MINS[(60 - r) / 5], "to", next];
-    var approx = r === m ? "It's" : (r > m ? "Almost" : "Just after");
+    var leads = LEADS[m - r], approx = leads[(h * 60 + m) * 7 % 11 % leads.length];
     var hh = (r === 60 ? h + 1 : h) % 24;
     if ((r === 0 || r === 60) && (hh === 0 || hh === 12)) return [approx, hh === 0 ? "midnight" : "noon"];
     var part = h < 5 ? "at night" : h < 12 ? "in the morning" : h < 17 ? "in the afternoon" : h < 21 ? "in the evening" : "at night";
@@ -148,7 +158,7 @@ var Lib = (function () {
   return {
     FACES: FACES, SEG_COLORS: SEG_COLORS, ROTATE_MINUTES: ROTATE_MINUTES, DEFAULTS: DEFAULTS,
     normalizeSettings: normalizeSettings, faceAt: faceAt, forecastUrl: forecastUrl, geocodeUrl: geocodeUrl,
-    parseForecast: parseForecast, condition: condition, clockParts: clockParts, phrase: phrase, phaseName: phaseName,
+    parseForecast: parseForecast, condition: condition, clockParts: clockParts, phrase: phrase, LEADS: LEADS, phaseName: phaseName,
     mix: mix, skyColors: skyColors, skyPos: skyPos
   };
 })();
