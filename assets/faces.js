@@ -440,14 +440,12 @@ var Faces = (function () {
         for (var i = a.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)), t = a[i]; a[i] = a[j]; a[j] = t; }
         return a;
       }
+      function after(ms, fn) {
+        var id = setTimeout(function () { timers.splice(timers.indexOf(id), 1); fn(); }, ms);
+        timers.push(id);
+      }
       function blinks(n, delayMs, states) {
-        states.forEach(function (on, i) {
-          var id = setTimeout(function () {
-            timers.splice(timers.indexOf(id), 1);
-            n.classList.toggle("dark", !on);
-          }, delayMs + i * BLINK_MS);
-          timers.push(id);
-        });
+        states.forEach(function (on, i) { after(delayMs + i * BLINK_MS, function () { n.classList.toggle("dark", !on); }); });
       }
       function flicker(nodes) {
         nodes.forEach(function (n, i) { blinks(n, i * (FLICKER_MS - BLINK_MS) / nodes.length, [false, true]); });
@@ -474,7 +472,7 @@ var Faces = (function () {
         },
         enter: function () {
           units().forEach(function (n) { n.classList.add("dark"); blinks(n, stagger(FAIL_SPREAD_MS), REVIVE); });
-          timers.push(setTimeout(function () { moving = false; }, FAIL_SPREAD_MS + FAIL_MS));
+          after(FAIL_SPREAD_MS + FAIL_MS, function () { moving = false; });
           return FAIL_SPREAD_MS + FAIL_MS;
         },
         stop: function () { clearTimeout(idle); timers.forEach(clearTimeout); },
