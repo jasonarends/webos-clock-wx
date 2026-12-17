@@ -18,6 +18,7 @@ var Faces = (function () {
     return '<span class="icon"' + (style ? ' style="' + style + '"' : '') + '><svg viewBox="0 0 40 40">' + (ICONS[kind] || ICONS.cloud) + '</svg></span>';
   }
   var FADE_MS = 3000, FADE_HOLD_MS = 1000, PIECE_MS = 700, SPREAD_MS = 1400, HOLD_MS = 300;
+  var BLINK_MS = 45, FLICKER_MS = 250, FAIL_SPREAD_MS = 1200, FLICKER_EVERY_MS = [20000, 60000], FLICKER_SHARE = .8;
   var INK_ERASE_MS = 900, INK_DRAW_MS = 1400, INK_SPREAD_MS = 800, ROLL_MS = 1800, ROLL_SPREAD_MS = 800;
 
   function stagger(ms) { return Math.round(Math.random() * ms); }
@@ -73,11 +74,11 @@ var Faces = (function () {
     for (var i = 0; i < str.length; i++) {
       var c = str[i];
       if (c === ":") {
-        out += '<circle class="seg" cx="' + (x + 10 * sc) + '" cy="' + (48 * sc) + '" r="' + (7 * sc) + '"/><circle class="seg" cx="' + (x + 6 * sc) + '" cy="' + (100 * sc) + '" r="' + (7 * sc) + '"/>';
+        out += '<g><circle class="seg" cx="' + (x + 10 * sc) + '" cy="' + (48 * sc) + '" r="' + (7 * sc) + '"/><circle class="seg" cx="' + (x + 6 * sc) + '" cy="' + (100 * sc) + '" r="' + (7 * sc) + '"/></g>';
         x += 34 * sc; continue;
       }
-      if (c === "°") { out += segDigit(c, x, sc * .5); x += 55 * sc; continue; }
-      out += segDigit(c, x, sc); x += 100 * sc;
+      if (c === "°") { out += '<g>' + segDigit(c, x, sc * .5) + '</g>'; x += 55 * sc; continue; }
+      out += '<g>' + segDigit(c, x, sc) + '</g>'; x += 100 * sc;
     }
     return '<svg width="' + (x + 20) + '" height="' + (150 * sc) + '">' + out + '</svg>';
   }
@@ -432,11 +433,55 @@ var Faces = (function () {
       var f = el('<div class="segment"><div class="row tr"></div><div class="row wxrow"></div></div>');
       var color = Lib.SEG_COLORS.filter(function (c) { return c[0] === set.segColor; })[0] || Lib.SEG_COLORS[0];
       f.querySelector(".segment").style.setProperty("--seg", color[2]);
+      var timers = [], idle = 0, moving = false, last = "";
+      function lit(root) { return [].slice.call((root || f).querySelectorAll(".seg:not(.off), .ind i:not(.off)")); }
+      function shuffle(a) {
+        for (var i = a.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)), t = a[i]; a[i] = a[j]; a[j] = t; }
+        return a;
+      }
+      function blinks(n, delayMs, states) {
+        states.forEach(function (on, i) {
+          timers.push(setTimeout(function () { n.classList.toggle("dark", !on); }, delayMs + i * BLINK_MS));
+        });
+      }
+      function flicker(nodes) {
+        nodes.forEach(function (n, i) { blinks(n, i * FLICKER_MS / nodes.length, [false, true]); });
+      }
+      function flickerLater() {
+        idle = setTimeout(function () {
+          if (!moving) {
+            timers = [];
+            var all = shuffle(lit());
+            flicker(all.slice(0, Math.ceil(all.length * (FLICKER_SHARE + Math.random() * (1 - FLICKER_SHARE)))));
+          }
+          flickerLater();
+        }, FLICKER_EVERY_MS[0] + Math.random() * (FLICKER_EVERY_MS[1] - FLICKER_EVERY_MS[0]));
+      }
+      function units() { return [].slice.call(f.querySelectorAll(".seg:not(.off), .ind, .cond")); }
+      flickerLater();
       return {
+        exit: function () {
+          moving = true;
+          units().forEach(function (n) { blinks(n, stagger(FAIL_SPREAD_MS), [false, true, false, true, false]); });
+          return FAIL_SPREAD_MS + 5 * BLINK_MS + HOLD_MS;
+        },
+        enter: function () {
+          units().forEach(function (n) { n.classList.add("dark"); blinks(n, stagger(FAIL_SPREAD_MS), [true, false, true, false, true]); });
+          timers.push(setTimeout(function () { moving = false; }, FAIL_SPREAD_MS + 5 * BLINK_MS));
+          return FAIL_SPREAD_MS + 5 * BLINK_MS;
+        },
+        stop: function () { clearTimeout(idle); timers.forEach(clearTimeout); },
         tick: function (p) {
-          var h = p.h12.length < 2 ? " " + p.h12 : p.h12, pm = p.ap === "PM";
-          f.querySelector(".tr").innerHTML = '<div class="ind"><div><i class="' + (pm ? "off" : "") + '"></i><span>AM</span></div><div><i class="' +
+          var h = p.h12.length < 2 ? " " + p.h12 : p.h12, pm = p.ap === "PM", s = h + ":" + p.mm + p.ap;
+          if (s === last) return;
+          var tr = f.querySelector(".tr");
+          tr.innerHTML = '<div class="ind"><div><i class="' + (pm ? "off" : "") + '"></i><span>AM</span></div><div><i class="' +
             (pm ? "" : "off") + '"></i><span>PM</span></div></div>' + segText(h + ":" + p.mm, 1.7);
+          var groups = tr.querySelectorAll("svg > g"), changed = [];
+          for (var i = 0; i < groups.length; i++) if (last[i] !== s[i]) changed = changed.concat(lit(groups[i]));
+          if (!moving) timers = [];
+          flicker(changed);
+          last = s;
         },
         wx: function () {
           var w = wxInfo();
