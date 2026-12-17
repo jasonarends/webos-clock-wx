@@ -17,7 +17,30 @@ Tested on an LG C2 (OLED65C2PUA) with webOS 25 (firmware 10.3.1).
 
 ## Install
 
-Clock & WX isn't in the Homebrew Channel catalog.
+Clock & WX isn't in the default Homebrew Channel catalog. It has its own repository, which this project's Release workflow publishes. You can install from that repository, or install the `.ipk` file yourself.
+
+### Install from Homebrew Channel
+
+To install Clock & WX and get updates in Homebrew Channel, add the repository once:
+
+1. On the TV, open Homebrew Channel, and then open **Settings**.
+1. Under **Repositories**, select **Add repository**.
+1. Enter the repository URL:
+
+   ```text
+   https://jasonarends.github.io/webos-clock-wx/apps.json
+   ```
+
+1. Select the **Add repository** button.
+1. Go back to the app list, select **Clock & WX**, and then select **Install**.
+
+Homebrew Channel checks the SHA-256 of the downloaded `.ipk` against the repository index.
+
+To update, open Clock & WX in Homebrew Channel. When a newer version is available, the details page shows `(installed: X)`, where `X` is your current version. Select **Install** again, and then open Clock & WX once. Your settings are kept, but the screensaver uses the defaults until the app opens or the TV restarts.
+
+### Install the .ipk manually
+
+To install without Homebrew Channel's repository:
 
 1. Download `com.jasonarends.clockwx_VERSION_all.ipk` from [GitHub Releases](https://github.com/jasonarends/webos-clock-wx/releases). Check it against `SHA256SUMS` from the same release.
 1. Install the file with one of these methods:
@@ -83,7 +106,7 @@ The TV talks only to Open-Meteo, for the forecast and city search. Requests incl
 - To run the tests, run `npm test`. It uses `node --test` and has no dependencies.
 - To build the `.ipk`, run `tools/package.sh [OUTDIR]`. `OUTDIR` defaults to `dist`. It needs `ar`, `tar`, and ImageMagick `convert`.
 - The versions in `appinfo.json`, `assets/appinfo.json`, and `package.json` must match. The build fails otherwise.
-- To release, push a tag such as `vX.Y.Z`. The tag must match the `appinfo.json` version. The Release workflow runs the tests, builds the `.ipk`, and attaches it and `SHA256SUMS` to a GitHub release.
+- To release, push a tag such as `vX.Y.Z`. The tag must match the `appinfo.json` version. The Release workflow runs the tests, builds the `.ipk`, and attaches it and `SHA256SUMS` to a GitHub release. The workflow also runs `tools/repo-index.js` to build `apps.json`, which includes the `.ipk` SHA-256, and deploys it to GitHub Pages as the Homebrew Channel repository index.
 
 ## Credits and license
 

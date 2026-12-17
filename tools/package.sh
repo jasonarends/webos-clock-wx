@@ -21,6 +21,7 @@ cp -R "$root/assets" "$app/assets"
 chmod 755 "$app/assets/apply.sh"
 convert -background none -density 300 "$root/icon.svg" -resize 80x80 "$app/icon.png"
 convert -background none -density 300 "$root/icon.svg" -resize 130x130 "$app/largeIcon.png"
+cp "$app/largeIcon.png" "$out/largeIcon.png"
 
 printf '{\n  "id": "%s",\n  "version": "%s",\n  "app": "%s"\n}\n' "$id" "$version" "$id" > "$work/data/usr/palm/packages/$id/packageinfo.json"
 size=$(du -sk "$work/data" | cut -f1)
