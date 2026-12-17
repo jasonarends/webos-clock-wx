@@ -6,8 +6,8 @@
   var preview = params.has("preview");
   var state = { settings: null, wx: null, lat: 0, lon: 0 };
   var faceEl = document.getElementById("face"), bgEl = document.getElementById("bg");
-  var FADE_MS = 3000, FADE_HOLD_MS = 1000, PIECE_MS = 700, PIECE_SPREAD_MS = 1400, MOVE_AT_SECOND = 30;
-  var cur = null, curName = "", driftX = 0, driftY = 0, wxTimer = 0, moveTimers = [], movedMinute = -1;
+  var MOVE_AT_SECOND = 30;
+  var cur = null, curName = "", driftX = 0, driftY = 0, wxTimer = 0, moveTimers = [], movedMinute = -1, wxWaiting = false;
 
   function loadSettings(done) {
     if (preview) {
@@ -31,7 +31,8 @@
 
   function useForecast(j) {
     state.wx = Lib.parseForecast(j);
-    if (cur) cur.wx();
+    if (moveTimers.length) wxWaiting = true;
+    else if (cur) cur.wx();
   }
 
   function loadCachedForecast() {
@@ -69,60 +70,37 @@
     moveTimers.forEach(clearTimeout);
     moveTimers = [];
     faceEl.style.transition = "";
+    if (wxWaiting && cur) cur.wx();
+    wxWaiting = false;
+  }
+
+  function pickDrift() {
+    driftX = (Math.random() - .5) * 360;
+    driftY = (Math.random() - .5) * 220;
   }
 
   function jump() {
-    driftX = (Math.random() - .5) * 360;
-    driftY = (Math.random() - .5) * 220;
+    pickDrift();
     faceEl.style.transition = "none";
     center();
     void faceEl.offsetWidth;
     faceEl.style.transition = "";
   }
 
-  function fadePieces(pieces, opacity) {
-    pieces.forEach(function (p) {
-      p.style.transition = "opacity " + PIECE_MS + "ms ease-in-out " + Math.round(Math.random() * PIECE_SPREAD_MS) + "ms";
-      p.style.opacity = opacity;
-    });
-  }
-
-  var MOVES = {
-    slide: function () {
-      driftX = (Math.random() - .5) * 360;
-      driftY = (Math.random() - .5) * 220;
-      center();
-    },
-    fade: function () {
-      faceEl.style.transition = "opacity " + FADE_MS + "ms ease-in-out";
-      faceEl.style.opacity = 0;
-      later(FADE_MS + FADE_HOLD_MS, function () {
-        jump();
-        faceEl.style.transition = "opacity " + FADE_MS + "ms ease-in-out";
-        faceEl.style.opacity = 1;
-        later(FADE_MS, cancelMove);
-      });
-    },
-    scatter: function () {
-      var gone = [].slice.call(faceEl.querySelectorAll(cur.pieces)), all = PIECE_MS + PIECE_SPREAD_MS;
-      fadePieces(gone, 0);
-      later(all + 300, function () {
-        jump();
-        var back = [].slice.call(faceEl.querySelectorAll(cur.pieces));
-        back.forEach(function (p) { p.style.transition = "none"; p.style.opacity = 0; });
-        void faceEl.offsetWidth;
-        fadePieces(back, "");
-        later(all, function () { back.forEach(function (p) { p.style.transition = ""; }); });
-      });
-    }
-  };
-
   function move(p) {
     var minute = p.h * 60 + p.m;
     if (p.s < MOVE_AT_SECOND || minute === movedMinute) return;
     movedMinute = minute;
     cancelMove();
-    MOVES[cur.move || "slide"]();
+    if (!cur.exit) {
+      pickDrift();
+      center();
+      return;
+    }
+    later(cur.exit(), function () {
+      jump();
+      later(cur.enter(), cancelMove);
+    });
   }
 
   function show(name) {
@@ -130,6 +108,8 @@
     faceEl.style.opacity = 0;
     bgEl.style.opacity = 0;
     cancelMove();
+    var now = new Date();
+    movedMinute = now.getHours() * 60 + now.getMinutes();
     setTimeout(function () {
       if (cur && cur.stop) cur.stop();
       cur = Faces.create(name, { face: faceEl, bg: bgEl, state: state });

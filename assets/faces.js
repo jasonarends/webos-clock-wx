@@ -17,6 +17,22 @@ var Faces = (function () {
   function icon(kind, style) {
     return '<span class="icon"' + (style ? ' style="' + style + '"' : '') + '><svg viewBox="0 0 40 40">' + (ICONS[kind] || ICONS.cloud) + '</svg></span>';
   }
+  var FADE_MS = 3000, FADE_HOLD_MS = 1000, PIECE_MS = 700, SPREAD_MS = 1400, HOLD_MS = 300;
+  var INK_ERASE_MS = 900, INK_DRAW_MS = 1400, INK_SPREAD_MS = 800, ROLL_MS = 1800, ROLL_SPREAD_MS = 800;
+
+  function stagger(ms) { return Math.round(Math.random() * ms); }
+
+  function fadeEach(nodes, opacity) {
+    [].forEach.call(nodes, function (n) {
+      n.style.transition = "opacity " + PIECE_MS + "ms ease-in-out " + stagger(SPREAD_MS) + "ms";
+      n.style.opacity = opacity;
+    });
+  }
+
+  function hideNow(nodes) {
+    [].forEach.call(nodes, function (n) { n.style.transition = "none"; n.style.opacity = 0; });
+  }
+
   function esc(s) {
     return String(s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; });
   }
@@ -133,9 +149,9 @@ var Faces = (function () {
    * @param {{face: Element, bg: Element, state: Object}} env The face and background layers, and the
    *     shared state with `settings`, `wx` (null until the first forecast), `lat` and `lon`.
    * @return {{tick: function(Object), wx: function(), stop: (function()|undefined), driftScale: (number|undefined), anchorY: (number|undefined),
-   *     move: (string|undefined), pieces: (string|undefined)}} `move` names how the face shifts each minute against burn-in:
-   *     "slide" (the default), "fade" (the whole face fades out and back in), or "scatter" (the elements that `pieces`
-   *     selects fade out and back in one by one, in random order).
+   *     exit: (function(): number|undefined), enter: (function(): number|undefined)}} When the face has `exit` and `enter`, its
+   *     minute shift against burn-in runs `exit`, jumps the face once the returned milliseconds pass, then runs `enter`, which
+   *     returns how long it takes. Without them, the face slides.
    */
   function create(name, env) {
     var st = env.state, set = st.settings;
@@ -156,15 +172,29 @@ var Faces = (function () {
       skyEl.style.filter = "saturate(" + (1 - .9 * cl).toFixed(2) + ") brightness(" + (bright - .2 * cl).toFixed(2) + ")";
     }
     function sep() { return '<span class="sep"></span>'; }
+    function all(sel) { return env.face.querySelectorAll(sel); }
+    function scatterMove(sel) {
+      return {
+        exit: function () { fadeEach(all(sel), 0); return PIECE_MS + SPREAD_MS + HOLD_MS; },
+        enter: function () { var back = all(sel); hideNow(back); void env.face.offsetWidth; fadeEach(back, ""); return PIECE_MS + SPREAD_MS; }
+      };
+    }
+    function fadeMove() {
+      function to(opacity) { env.face.style.transition = "opacity " + FADE_MS + "ms ease-in-out"; env.face.style.opacity = opacity; }
+      return {
+        exit: function () { to(0); return FADE_MS + FADE_HOLD_MS; },
+        enter: function () { to(1); return FADE_MS; }
+      };
+    }
 
     var faces = {};
 
     faces.hairline = function () {
       var f = el('<div class="hairline"><div class="time"></div><div class="wx"></div></div>');
-      var tEl = f.querySelector(".time"), last = "";
+      var tEl = f.querySelector(".time"), last = "", mv = scatterMove(".ch, .ap, .wx > *");
       return {
-        move: "scatter",
-        pieces: ".ch, .ap, .wx > *",
+        exit: mv.exit,
+        enter: mv.enter,
         tick: function (p) {
           var s = p.h12 + ":" + p.mm;
           if (s === last) return;
@@ -187,9 +217,26 @@ var Faces = (function () {
     faces.ink = function () {
       var f = el('<div class="ink"><svg class="digits"></svg><div class="side"></div></div>');
       var svg = f.querySelector("svg"), last = "";
+      function strokes(cls) {
+        [].forEach.call(svg.querySelectorAll("g"), function (g) {
+          g.firstChild.style.animationDelay = stagger(INK_SPREAD_MS) + "ms";
+          g.setAttribute("class", cls);
+        });
+      }
       var face = {
-        move: "scatter",
-        pieces: "svg.digits g, .side > div",
+        exit: function () {
+          strokes("erase");
+          fadeEach(all(".side > div"), 0);
+          return Math.max(INK_ERASE_MS + INK_SPREAD_MS, PIECE_MS + SPREAD_MS) + HOLD_MS;
+        },
+        enter: function () {
+          strokes("");
+          hideNow(all(".side > div"));
+          void svg.getBoundingClientRect();
+          strokes("draw");
+          fadeEach(all(".side > div"), "");
+          return Math.max(INK_DRAW_MS + INK_SPREAD_MS, PIECE_MS + SPREAD_MS);
+        },
         tick: function (p) {
           var s = p.h12 + ":" + p.mm;
           if (s === last) return;
@@ -217,35 +264,50 @@ var Faces = (function () {
 
     faces.roll = function () {
       var f = el('<div class="roll"><div class="digits"></div><div class="ap"></div><div class="wx"></div></div>');
-      var dg = f.querySelector(".digits"), cols = [], lastLen = 0;
+      var dg = f.querySelector(".digits"), cols = [], lastLen = 0, CELLS = 11, CYCLES = 4, BLANK = 10;
       function build(n) {
         dg.innerHTML = ""; cols = [];
         for (var i = 0; i < n; i++) {
           if (i === n - 2) { var c = document.createElement("div"); c.className = "colon"; c.textContent = ":"; dg.appendChild(c); }
           var col = document.createElement("div"); col.className = "col";
           var strip = document.createElement("div"); strip.className = "strip";
-          for (var k = 0; k < 40; k++) { var d = document.createElement("div"); d.textContent = k % 10; strip.appendChild(d); }
+          for (var k = 0; k < CELLS * CYCLES; k++) { var d = document.createElement("div"); d.textContent = k % CELLS === BLANK ? "" : k % CELLS; strip.appendChild(d); }
           col.appendChild(strip); dg.appendChild(col); cols.push({ strip: strip, pos: 0, val: -1 });
         }
         lastLen = n;
       }
+      function rollTo(c, cell, cycles, delayMs) {
+        var cycle = Math.floor(c.pos / CELLS) + cycles;
+        if (cycle >= CYCLES) {
+          c.strip.style.transition = "none"; c.pos %= CELLS; c.strip.style.transform = "translateY(" + (-c.pos) + "em)";
+          void c.strip.offsetHeight; c.strip.style.transition = ""; cycle = cycles;
+        }
+        c.pos = cycle * CELLS + cell;
+        c.strip.style.transitionDelay = delayMs + "ms";
+        c.strip.style.transform = "translateY(" + (-c.pos) + "em)";
+      }
+      var rest = ".colon, .ap, .wx > div";
       return {
-        move: "scatter",
-        pieces: ".col, .colon, .ap, .wx > div",
+        exit: function () {
+          cols.forEach(function (c) { rollTo(c, BLANK, 0, stagger(ROLL_SPREAD_MS)); });
+          fadeEach(all(rest), 0);
+          return Math.max(ROLL_MS + ROLL_SPREAD_MS, PIECE_MS + SPREAD_MS) + HOLD_MS;
+        },
+        enter: function () {
+          cols.forEach(function (c) { rollTo(c, c.val, 1, stagger(ROLL_SPREAD_MS)); });
+          hideNow(all(rest));
+          void env.face.offsetWidth;
+          fadeEach(all(rest), "");
+          return Math.max(ROLL_MS + ROLL_SPREAD_MS, PIECE_MS + SPREAD_MS);
+        },
         tick: function (p) {
           var s = p.h12 + p.mm;
           if (s.length !== lastLen) build(s.length);
           for (var i = 0; i < s.length; i++) {
             var v = +s[i], c = cols[i];
             if (c.val === v) continue;
-            var spins = c.val < 0 ? 2 : 1, target = Math.floor(c.pos / 10) * 10 + v + spins * 10;
-            if (target >= 40) {
-              c.strip.style.transition = "none"; c.pos = c.pos % 10; c.strip.style.transform = "translateY(" + (-c.pos) + "em)";
-              void c.strip.offsetHeight; c.strip.style.transition = ""; target = v + spins * 10;
-            }
-            c.strip.style.transitionDelay = (i * 0.12) + "s";
-            c.strip.style.transform = "translateY(" + (-target) + "em)";
-            c.pos = target; c.val = v;
+            rollTo(c, v, c.val < 0 ? 2 : 1, i * 120);
+            c.val = v;
           }
           f.querySelector(".ap").textContent = p.ap;
         },
@@ -419,11 +481,13 @@ var Faces = (function () {
 
     faces.atmos = function () {
       var b = bg('<div class="atmos-sky"></div><canvas></canvas>'), sky = b.querySelector(".atmos-sky"), fx = makeFx(b.querySelector("canvas"), cloudFrac);
+      var fade = fadeMove();
       var f = el('<div class="atmos"><div class="t"></div><div class="wx"></div></div>');
       paintSky(sky, 100, .75);
       return {
         driftScale: .6,
-        move: "fade",
+        exit: fade.exit,
+        enter: fade.enter,
         tick: function (p) {
           f.querySelector(".t").textContent = p.h12 + ":" + p.mm;
           if (p.s === 0) paintSky(sky, 100, .75);

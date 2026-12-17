@@ -83,3 +83,12 @@ test("skyColors blends between stops and clamps at the ends", () => {
   assert.deepEqual(Lib.skyColors(60), ["#0e2a4c", "#3a6f9c"]);
   assert.equal(Lib.mix("#000000", "#ffffff", 0.5), "#808080");
 });
+
+test("phrase keeps one column of leads for a whole five-minute slot", () => {
+  for (let h = 0; h < 24; h++) {
+    for (let m = 0; m < 60; m++) {
+      const r = Math.round(m / 5) * 5, exact = r === 60 ? Lib.phrase((h + 1) % 24, 0) : Lib.phrase(h, r);
+      assert.equal(Lib.LEADS[m - r].indexOf(Lib.phrase(h, m)[0]), Lib.LEADS[0].indexOf(exact[0]), `${h}:${m}`);
+    }
+  }
+});

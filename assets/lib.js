@@ -99,7 +99,8 @@ var Lib = (function () {
 
   /**
    * Returns the time as words to the nearest five minutes, such as ["Nearly", "ten", "past", "four", "in the afternoon"].
-   * The lead word depends on how far the time is from the rounded five minutes, and varies from minute to minute.
+   * The lead word depends on how far the time is from the rounded five minutes. Each five-minute slot picks one column
+   * of LEADS, so the lead only sharpens within a slot, such as "Close to" then "Coming up on".
    */
   function phrase(h, m) {
     var r = Math.round(m / 5) * 5, hr = h % 12, words;
@@ -110,7 +111,7 @@ var Lib = (function () {
     else if (r === 45) words = ["quarter", "to", next];
     else if (r < 30) words = [MINS[r / 5], "past", now];
     else words = [MINS[(60 - r) / 5], "to", next];
-    var leads = LEADS[m - r], approx = leads[(h * 60 + m) * 7 % 11 % leads.length];
+    var leads = LEADS[m - r], approx = leads[(h * 60 + r) / 5 % leads.length];
     var hh = (r === 60 ? h + 1 : h) % 24;
     if ((r === 0 || r === 60) && (hh === 0 || hh === 12)) return [approx, hh === 0 ? "midnight" : "noon"];
     var part = h < 5 ? "at night" : h < 12 ? "in the morning" : h < 17 ? "in the afternoon" : h < 21 ? "in the evening" : "at night";
