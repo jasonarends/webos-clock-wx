@@ -220,6 +220,7 @@ var Faces = (function () {
       function strokes(cls) {
         [].forEach.call(svg.querySelectorAll("g"), function (g) {
           g.firstChild.style.animationDelay = stagger(INK_SPREAD_MS) + "ms";
+          g.firstChild.style.animationDuration = (cls === "erase" ? INK_ERASE_MS : INK_DRAW_MS) + "ms";
           g.setAttribute("class", cls);
         });
       }
@@ -264,37 +265,42 @@ var Faces = (function () {
 
     faces.roll = function () {
       var f = el('<div class="roll"><div class="digits"></div><div class="ap"></div><div class="wx"></div></div>');
-      var dg = f.querySelector(".digits"), cols = [], lastLen = 0, CELLS = 11, CYCLES = 4, BLANK = 10;
+      var dg = f.querySelector(".digits"), cols = [], lastLen = 0, CYCLES = 4, LAST_BLANK = CYCLES * 10 + 1;
       function build(n) {
         dg.innerHTML = ""; cols = [];
         for (var i = 0; i < n; i++) {
           if (i === n - 2) { var c = document.createElement("div"); c.className = "colon"; c.textContent = ":"; dg.appendChild(c); }
           var col = document.createElement("div"); col.className = "col";
           var strip = document.createElement("div"); strip.className = "strip";
-          for (var k = 0; k < CELLS * CYCLES; k++) { var d = document.createElement("div"); d.textContent = k % CELLS === BLANK ? "" : k % CELLS; strip.appendChild(d); }
+          for (var k = 0; k <= LAST_BLANK; k++) { var d = document.createElement("div"); d.textContent = k === 0 || k === LAST_BLANK ? "" : (k - 1) % 10; strip.appendChild(d); }
           col.appendChild(strip); dg.appendChild(col); cols.push({ strip: strip, pos: 0, val: -1 });
         }
         lastLen = n;
       }
-      function rollTo(c, cell, cycles, delayMs) {
-        var cycle = Math.floor(c.pos / CELLS) + cycles;
-        if (cycle >= CYCLES) {
-          c.strip.style.transition = "none"; c.pos %= CELLS; c.strip.style.transform = "translateY(" + (-c.pos) + "em)";
-          void c.strip.offsetHeight; c.strip.style.transition = ""; cycle = cycles;
-        }
-        c.pos = cycle * CELLS + cell;
+      function snap(c, pos) {
+        c.strip.style.transition = "none"; c.pos = pos; c.strip.style.transform = "translateY(" + (-pos) + "em)";
+        void c.strip.offsetHeight; c.strip.style.transition = "";
+      }
+      function roll(c, pos, delayMs) {
+        c.pos = pos;
         c.strip.style.transitionDelay = delayMs + "ms";
+        c.strip.style.transitionDuration = ROLL_MS + "ms";
         c.strip.style.transform = "translateY(" + (-c.pos) + "em)";
+      }
+      function rollToDigit(c, v, cycles, delayMs) {
+        var cycle = Math.floor((c.pos - 1) / 10) + cycles;
+        if (cycle >= CYCLES) { snap(c, 1 + (c.pos - 1) % 10); cycle = cycles; }
+        roll(c, 1 + cycle * 10 + v, delayMs);
       }
       var rest = ".colon, .ap, .wx > div";
       return {
         exit: function () {
-          cols.forEach(function (c) { rollTo(c, BLANK, 0, stagger(ROLL_SPREAD_MS)); });
+          cols.forEach(function (c) { roll(c, LAST_BLANK, stagger(ROLL_SPREAD_MS)); });
           fadeEach(all(rest), 0);
           return Math.max(ROLL_MS + ROLL_SPREAD_MS, PIECE_MS + SPREAD_MS) + HOLD_MS;
         },
         enter: function () {
-          cols.forEach(function (c) { rollTo(c, c.val, 1, stagger(ROLL_SPREAD_MS)); });
+          cols.forEach(function (c) { snap(c, 0); rollToDigit(c, c.val, 2, stagger(ROLL_SPREAD_MS)); });
           hideNow(all(rest));
           void env.face.offsetWidth;
           fadeEach(all(rest), "");
@@ -306,7 +312,7 @@ var Faces = (function () {
           for (var i = 0; i < s.length; i++) {
             var v = +s[i], c = cols[i];
             if (c.val === v) continue;
-            rollTo(c, v, c.val < 0 ? 2 : 1, i * 120);
+            rollToDigit(c, v, c.val < 0 ? 2 : 1, i * 120);
             c.val = v;
           }
           f.querySelector(".ap").textContent = p.ap;
