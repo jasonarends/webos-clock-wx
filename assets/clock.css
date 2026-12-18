@@ -14,7 +14,7 @@ html, body { margin: 0; width: 100%; height: 100%; background: #000; color: #e8e
 .hairline .time { font-weight: 140; font-size: 230px; line-height: 1; letter-spacing: -2px; }
 .hairline .time .ap { font-size: 56px; letter-spacing: 2px; vertical-align: 128px; margin-left: 14px; font-weight: 300; }
 .hairline .ch { display: inline-block; }
-.hairline .in { animation: focus 1.6s cubic-bezier(.2,.7,.2,1) both; }
+.hairline .in { animation: focus 1.6s cubic-bezier(.2,.7,.2,1) backwards; }
 @keyframes focus { from { filter: blur(26px); opacity: 0; transform: scale(1.06); } to { filter: blur(0); opacity: 1; transform: none; } }
 .hairline .wx { margin-top: 26px; font-size: 34px; font-weight: 300; opacity: .8; display: flex; gap: 20px; align-items: center; justify-content: center; }
 .hairline .wx .icon { width: 46px; height: 46px; }
@@ -25,6 +25,8 @@ html, body { margin: 0; width: 100%; height: 100%; background: #000; color: #e8e
 .ink path { fill: none; stroke: #f2f2f2; stroke-width: 10; stroke-linecap: round; stroke-linejoin: round; }
 .ink .draw path { stroke-dasharray: 1; stroke-dashoffset: 1; animation: ink 1.4s cubic-bezier(.5,0,.3,1) forwards; }
 @keyframes ink { to { stroke-dashoffset: 0; } }
+.ink .erase path { stroke-dasharray: 1; animation: inkerase .9s cubic-bezier(.5,0,.3,1) forwards; }
+@keyframes inkerase { from { stroke-dashoffset: 0; } to { stroke-dashoffset: -1; } }
 .ink .side { font-size: 30px; font-weight: 500; line-height: 1.5; }
 .ink .side .big { font-size: 64px; font-weight: 300; }
 .ink .side .icon { width: 40px; height: 40px; margin-right: 10px; }
@@ -130,12 +132,13 @@ html, body { margin: 0; width: 100%; height: 100%; background: #000; color: #e8e
 .segment { --seg: #ffb347; color: var(--seg); }
 .segment .row { display: flex; align-items: flex-start; gap: 22px; }
 .segment svg { overflow: visible; }
-.segment .seg { fill: var(--seg); transition: fill-opacity .25s; filter: drop-shadow(0 0 3px var(--seg)) drop-shadow(0 0 14px color-mix(in srgb, var(--seg) 45%, transparent)); }
-.segment .off { fill-opacity: .045; filter: none; }
+.segment .seg { fill: var(--seg); filter: drop-shadow(0 0 3px var(--seg)) drop-shadow(0 0 14px color-mix(in srgb, var(--seg) 45%, transparent)); }
+.segment .off, .segment .seg.dark { fill-opacity: .045; filter: none; }
 .segment .ind { display: flex; flex-direction: column; gap: 26px; padding-top: 30px; font-family: Jost; font-size: 22px; letter-spacing: 4px; }
 .segment .ind div { display: flex; align-items: center; gap: 12px; }
 .segment .ind i { width: 16px; height: 16px; border-radius: 50%; background: var(--seg); box-shadow: 0 0 4px var(--seg), 0 0 14px color-mix(in srgb, var(--seg) 45%, transparent); }
-.segment .ind i.off { background: color-mix(in srgb, var(--seg) 6%, transparent); box-shadow: none; }
+.segment .ind i.off, .segment .ind i.dark { background: color-mix(in srgb, var(--seg) 6%, transparent); box-shadow: none; }
 .segment .ind span { opacity: .55; }
 .segment .wxrow { margin-top: 40px; align-items: center; }
 .segment .cond { font-family: Jost; font-size: 30px; letter-spacing: 6px; text-transform: uppercase; opacity: .8; }
+.segment .ind.dark, .segment .cond.dark { opacity: 0; }

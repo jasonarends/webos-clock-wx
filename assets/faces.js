@@ -17,6 +17,23 @@ var Faces = (function () {
   function icon(kind, style) {
     return '<span class="icon"' + (style ? ' style="' + style + '"' : '') + '><svg viewBox="0 0 40 40">' + (ICONS[kind] || ICONS.cloud) + '</svg></span>';
   }
+  var FADE_MS = 3000, FADE_HOLD_MS = 1000, PIECE_MS = 700, SPREAD_MS = 1400, HOLD_MS = 300;
+  var BLINK_MS = 45, FLICKER_MS = 250, FAIL_SPREAD_MS = 1200, FLICKER_EVERY_MS = [20000, 60000], FLICKER_SHARE = .8;
+  var INK_ERASE_MS = 900, INK_DRAW_MS = 1400, INK_SPREAD_MS = 800, ROLL_MS = 1800, ROLL_SPREAD_MS = 800;
+
+  function stagger(ms) { return Math.round(Math.random() * ms); }
+
+  function fadeEach(nodes, opacity) {
+    [].forEach.call(nodes, function (n) {
+      n.style.transition = "opacity " + PIECE_MS + "ms ease-in-out " + stagger(SPREAD_MS) + "ms";
+      n.style.opacity = opacity;
+    });
+  }
+
+  function hideNow(nodes) {
+    [].forEach.call(nodes, function (n) { n.style.transition = "none"; n.style.opacity = 0; });
+  }
+
   function esc(s) {
     return String(s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; });
   }
@@ -57,11 +74,11 @@ var Faces = (function () {
     for (var i = 0; i < str.length; i++) {
       var c = str[i];
       if (c === ":") {
-        out += '<circle class="seg" cx="' + (x + 10 * sc) + '" cy="' + (48 * sc) + '" r="' + (7 * sc) + '"/><circle class="seg" cx="' + (x + 6 * sc) + '" cy="' + (100 * sc) + '" r="' + (7 * sc) + '"/>';
+        out += '<g><circle class="seg" cx="' + (x + 10 * sc) + '" cy="' + (48 * sc) + '" r="' + (7 * sc) + '"/><circle class="seg" cx="' + (x + 6 * sc) + '" cy="' + (100 * sc) + '" r="' + (7 * sc) + '"/></g>';
         x += 34 * sc; continue;
       }
-      if (c === "°") { out += segDigit(c, x, sc * .5); x += 55 * sc; continue; }
-      out += segDigit(c, x, sc); x += 100 * sc;
+      if (c === "°") { out += '<g>' + segDigit(c, x, sc * .5) + '</g>'; x += 55 * sc; continue; }
+      out += '<g>' + segDigit(c, x, sc) + '</g>'; x += 100 * sc;
     }
     return '<svg width="' + (x + 20) + '" height="' + (150 * sc) + '">' + out + '</svg>';
   }
@@ -132,7 +149,10 @@ var Faces = (function () {
    * @param {string} name A face id from Lib.FACES.
    * @param {{face: Element, bg: Element, state: Object}} env The face and background layers, and the
    *     shared state with `settings`, `wx` (null until the first forecast), `lat` and `lon`.
-   * @return {{tick: function(Object), wx: function(), stop: (function()|undefined), driftScale: (number|undefined), anchorY: (number|undefined)}}
+   * @return {{tick: function(Object), wx: function(), stop: (function()|undefined), driftScale: (number|undefined), anchorY: (number|undefined),
+   *     exit: (function(): number|undefined), enter: (function(): number|undefined)}} When the face has `exit` and `enter`, its
+   *     minute shift against burn-in runs `exit`, jumps the face once the returned milliseconds pass, then runs `enter`, which
+   *     returns how long it takes. Without them, the face slides.
    */
   function create(name, env) {
     var st = env.state, set = st.settings;
@@ -153,13 +173,29 @@ var Faces = (function () {
       skyEl.style.filter = "saturate(" + (1 - .9 * cl).toFixed(2) + ") brightness(" + (bright - .2 * cl).toFixed(2) + ")";
     }
     function sep() { return '<span class="sep"></span>'; }
+    function all(sel) { return env.face.querySelectorAll(sel); }
+    function scatterMove(sel) {
+      return {
+        exit: function () { fadeEach(all(sel), 0); return PIECE_MS + SPREAD_MS + HOLD_MS; },
+        enter: function () { var back = all(sel); hideNow(back); void env.face.offsetWidth; fadeEach(back, ""); return PIECE_MS + SPREAD_MS; }
+      };
+    }
+    function fadeMove() {
+      function to(opacity) { env.face.style.transition = "opacity " + FADE_MS + "ms ease-in-out"; env.face.style.opacity = opacity; }
+      return {
+        exit: function () { to(0); return FADE_MS + FADE_HOLD_MS; },
+        enter: function () { to(1); return FADE_MS; }
+      };
+    }
 
     var faces = {};
 
     faces.hairline = function () {
       var f = el('<div class="hairline"><div class="time"></div><div class="wx"></div></div>');
-      var tEl = f.querySelector(".time"), last = "";
+      var tEl = f.querySelector(".time"), last = "", mv = scatterMove(".ch, .ap, .wx > *");
       return {
+        exit: mv.exit,
+        enter: mv.enter,
         tick: function (p) {
           var s = p.h12 + ":" + p.mm;
           if (s === last) return;
@@ -182,7 +218,27 @@ var Faces = (function () {
     faces.ink = function () {
       var f = el('<div class="ink"><svg class="digits"></svg><div class="side"></div></div>');
       var svg = f.querySelector("svg"), last = "";
+      function strokes(cls) {
+        [].forEach.call(svg.querySelectorAll("g"), function (g) {
+          g.firstChild.style.animationDelay = stagger(INK_SPREAD_MS) + "ms";
+          g.firstChild.style.animationDuration = (cls === "erase" ? INK_ERASE_MS : INK_DRAW_MS) + "ms";
+          g.setAttribute("class", cls);
+        });
+      }
       var face = {
+        exit: function () {
+          strokes("erase");
+          fadeEach(all(".side > div"), 0);
+          return Math.max(INK_ERASE_MS + INK_SPREAD_MS, PIECE_MS + SPREAD_MS) + HOLD_MS;
+        },
+        enter: function () {
+          strokes("");
+          hideNow(all(".side > div"));
+          void svg.getBoundingClientRect();
+          strokes("draw");
+          fadeEach(all(".side > div"), "");
+          return Math.max(INK_DRAW_MS + INK_SPREAD_MS, PIECE_MS + SPREAD_MS);
+        },
         tick: function (p) {
           var s = p.h12 + ":" + p.mm;
           if (s === last) return;
@@ -210,33 +266,55 @@ var Faces = (function () {
 
     faces.roll = function () {
       var f = el('<div class="roll"><div class="digits"></div><div class="ap"></div><div class="wx"></div></div>');
-      var dg = f.querySelector(".digits"), cols = [], lastLen = 0;
+      var dg = f.querySelector(".digits"), cols = [], lastLen = 0, CYCLES = 4, LAST_BLANK = CYCLES * 10 + 1;
       function build(n) {
         dg.innerHTML = ""; cols = [];
         for (var i = 0; i < n; i++) {
           if (i === n - 2) { var c = document.createElement("div"); c.className = "colon"; c.textContent = ":"; dg.appendChild(c); }
           var col = document.createElement("div"); col.className = "col";
           var strip = document.createElement("div"); strip.className = "strip";
-          for (var k = 0; k < 40; k++) { var d = document.createElement("div"); d.textContent = k % 10; strip.appendChild(d); }
+          for (var k = 0; k <= LAST_BLANK; k++) { var d = document.createElement("div"); d.textContent = k === 0 || k === LAST_BLANK ? "" : (k - 1) % 10; strip.appendChild(d); }
           col.appendChild(strip); dg.appendChild(col); cols.push({ strip: strip, pos: 0, val: -1 });
         }
         lastLen = n;
       }
+      function snap(c, pos) {
+        c.strip.style.transition = "none"; c.pos = pos; c.strip.style.transform = "translateY(" + (-pos) + "em)";
+        void c.strip.offsetHeight; c.strip.style.transition = "";
+      }
+      function roll(c, pos, delayMs) {
+        c.pos = pos;
+        c.strip.style.transitionDelay = delayMs + "ms";
+        c.strip.style.transitionDuration = ROLL_MS + "ms";
+        c.strip.style.transform = "translateY(" + (-c.pos) + "em)";
+      }
+      function rollToDigit(c, v, cycles, delayMs) {
+        var cycle = Math.floor((c.pos - 1) / 10) + cycles;
+        if (cycle >= CYCLES) { snap(c, 1 + (c.pos - 1) % 10); cycle = cycles; }
+        roll(c, 1 + cycle * 10 + v, delayMs);
+      }
+      var rest = ".colon, .ap, .wx > div";
       return {
+        exit: function () {
+          cols.forEach(function (c) { roll(c, LAST_BLANK, stagger(ROLL_SPREAD_MS)); });
+          fadeEach(all(rest), 0);
+          return Math.max(ROLL_MS + ROLL_SPREAD_MS, PIECE_MS + SPREAD_MS) + HOLD_MS;
+        },
+        enter: function () {
+          cols.forEach(function (c) { snap(c, 0); rollToDigit(c, c.val, 2, stagger(ROLL_SPREAD_MS)); });
+          hideNow(all(rest));
+          void env.face.offsetWidth;
+          fadeEach(all(rest), "");
+          return Math.max(ROLL_MS + ROLL_SPREAD_MS, PIECE_MS + SPREAD_MS);
+        },
         tick: function (p) {
           var s = p.h12 + p.mm;
           if (s.length !== lastLen) build(s.length);
           for (var i = 0; i < s.length; i++) {
             var v = +s[i], c = cols[i];
             if (c.val === v) continue;
-            var spins = c.val < 0 ? 2 : 1, target = Math.floor(c.pos / 10) * 10 + v + spins * 10;
-            if (target >= 40) {
-              c.strip.style.transition = "none"; c.pos = c.pos % 10; c.strip.style.transform = "translateY(" + (-c.pos) + "em)";
-              void c.strip.offsetHeight; c.strip.style.transition = ""; target = v + spins * 10;
-            }
-            c.strip.style.transitionDelay = (i * 0.12) + "s";
-            c.strip.style.transform = "translateY(" + (-target) + "em)";
-            c.pos = target; c.val = v;
+            rollToDigit(c, v, c.val < 0 ? 2 : 1, i * 120);
+            c.val = v;
           }
           f.querySelector(".ap").textContent = p.ap;
         },
@@ -355,11 +433,59 @@ var Faces = (function () {
       var f = el('<div class="segment"><div class="row tr"></div><div class="row wxrow"></div></div>');
       var color = Lib.SEG_COLORS.filter(function (c) { return c[0] === set.segColor; })[0] || Lib.SEG_COLORS[0];
       f.querySelector(".segment").style.setProperty("--seg", color[2]);
+      var timers = [], idle = 0, moving = false, last = "";
+      var FAIL = [false, true, false, true, false], REVIVE = FAIL.map(function (on) { return !on; }), FAIL_MS = FAIL.length * BLINK_MS;
+      function lit(root) { return [].slice.call((root || f).querySelectorAll(".seg:not(.off), .ind i:not(.off)")); }
+      function shuffle(a) {
+        for (var i = a.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)), t = a[i]; a[i] = a[j]; a[j] = t; }
+        return a;
+      }
+      function after(ms, fn) {
+        var id = setTimeout(function () { timers.splice(timers.indexOf(id), 1); fn(); }, ms);
+        timers.push(id);
+      }
+      function blinks(n, delayMs, states) {
+        states.forEach(function (on, i) { after(delayMs + i * BLINK_MS, function () { n.classList.toggle("dark", !on); }); });
+      }
+      function flicker(nodes) {
+        nodes.forEach(function (n, i) { blinks(n, i * (FLICKER_MS - BLINK_MS) / nodes.length, [false, true]); });
+      }
+      function flickerLater() {
+        idle = setTimeout(function () {
+          if (!moving) {
+            var pool = shuffle(lit());
+            flicker(pool.slice(0, Math.ceil(pool.length * (FLICKER_SHARE + Math.random() * (1 - FLICKER_SHARE)))));
+          }
+          flickerLater();
+        }, FLICKER_EVERY_MS[0] + Math.random() * (FLICKER_EVERY_MS[1] - FLICKER_EVERY_MS[0]));
+      }
+      function units() { return [].slice.call(f.querySelectorAll(".seg:not(.off), .ind, .cond")); }
+      flickerLater();
       return {
+        exit: function () {
+          moving = true;
+          timers.forEach(clearTimeout);
+          timers = [];
+          [].forEach.call(f.querySelectorAll(".dark"), function (n) { n.classList.remove("dark"); });
+          units().forEach(function (n) { blinks(n, stagger(FAIL_SPREAD_MS), FAIL); });
+          return FAIL_SPREAD_MS + FAIL_MS + HOLD_MS;
+        },
+        enter: function () {
+          units().forEach(function (n) { n.classList.add("dark"); blinks(n, stagger(FAIL_SPREAD_MS), REVIVE); });
+          after(FAIL_SPREAD_MS + FAIL_MS, function () { moving = false; });
+          return FAIL_SPREAD_MS + FAIL_MS;
+        },
+        stop: function () { clearTimeout(idle); timers.forEach(clearTimeout); },
         tick: function (p) {
-          var h = p.h12.length < 2 ? " " + p.h12 : p.h12, pm = p.ap === "PM";
-          f.querySelector(".tr").innerHTML = '<div class="ind"><div><i class="' + (pm ? "off" : "") + '"></i><span>AM</span></div><div><i class="' +
+          var h = p.h12.length < 2 ? " " + p.h12 : p.h12, pm = p.ap === "PM", s = h + ":" + p.mm + p.ap;
+          if (s === last) return;
+          var tr = f.querySelector(".tr");
+          tr.innerHTML = '<div class="ind"><div><i class="' + (pm ? "off" : "") + '"></i><span>AM</span></div><div><i class="' +
             (pm ? "" : "off") + '"></i><span>PM</span></div></div>' + segText(h + ":" + p.mm, 1.7);
+          var groups = tr.querySelectorAll("svg > g"), changed = [];
+          for (var i = 0; i < groups.length; i++) if (last[i] !== s[i]) changed = changed.concat(lit(groups[i]));
+          flicker(changed);
+          last = s;
         },
         wx: function () {
           var w = wxInfo();
@@ -410,10 +536,13 @@ var Faces = (function () {
 
     faces.atmos = function () {
       var b = bg('<div class="atmos-sky"></div><canvas></canvas>'), sky = b.querySelector(".atmos-sky"), fx = makeFx(b.querySelector("canvas"), cloudFrac);
+      var fade = fadeMove();
       var f = el('<div class="atmos"><div class="t"></div><div class="wx"></div></div>');
       paintSky(sky, 100, .75);
       return {
         driftScale: .6,
+        exit: fade.exit,
+        enter: fade.enter,
         tick: function (p) {
           f.querySelector(".t").textContent = p.h12 + ":" + p.mm;
           if (p.s === 0) paintSky(sky, 100, .75);

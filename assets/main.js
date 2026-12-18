@@ -6,7 +6,8 @@
   var preview = params.has("preview");
   var state = { settings: null, wx: null, lat: 0, lon: 0 };
   var faceEl = document.getElementById("face"), bgEl = document.getElementById("bg");
-  var cur = null, curName = "", driftX = 0, driftY = 0, wxTimer = 0;
+  var MOVE_AT_SECOND = 30;
+  var cur = null, curName = "", driftX = 0, driftY = 0, wxTimer = 0, moveTimers = [], movedMinute = -1, wxWaiting = false;
 
   function loadSettings(done) {
     if (preview) {
@@ -30,7 +31,8 @@
 
   function useForecast(j) {
     state.wx = Lib.parseForecast(j);
-    if (cur) cur.wx();
+    if (moveTimers.length) wxWaiting = true;
+    else if (cur) cur.wx();
   }
 
   function loadCachedForecast() {
@@ -62,16 +64,52 @@
     faceEl.style.transform = "translate(-50%,-50%) translate(" + driftX * k + "px," + driftY * k + "px)";
   }
 
-  function drift() {
+  function later(ms, fn) { moveTimers.push(setTimeout(fn, ms)); }
+
+  function cancelMove() {
+    moveTimers.forEach(clearTimeout);
+    moveTimers = [];
+    faceEl.style.transition = "";
+    if (wxWaiting && cur) cur.wx();
+    wxWaiting = false;
+  }
+
+  function pickDrift() {
     driftX = (Math.random() - .5) * 360;
     driftY = (Math.random() - .5) * 220;
+  }
+
+  function jump() {
+    pickDrift();
+    faceEl.style.transition = "none";
     center();
+    void faceEl.offsetWidth;
+    faceEl.style.transition = "";
+  }
+
+  function move(p) {
+    var minute = p.h * 60 + p.m;
+    if (p.s < MOVE_AT_SECOND || minute === movedMinute) return;
+    movedMinute = minute;
+    cancelMove();
+    if (!cur.exit) {
+      pickDrift();
+      center();
+      return;
+    }
+    later(cur.exit(), function () {
+      jump();
+      later(cur.enter(), cancelMove);
+    });
   }
 
   function show(name) {
     curName = name;
     faceEl.style.opacity = 0;
     bgEl.style.opacity = 0;
+    cancelMove();
+    var now = new Date();
+    movedMinute = now.getHours() * 60 + now.getMinutes();
     setTimeout(function () {
       if (cur && cur.stop) cur.stop();
       cur = Faces.create(name, { face: faceEl, bg: bgEl, state: state });
@@ -96,9 +134,12 @@
     show(wanted());
     setInterval(function () {
       if (wanted() !== curName) show(wanted());
-      else if (cur) cur.tick(Lib.clockParts(new Date()));
+      else if (cur) {
+        var p = Lib.clockParts(new Date());
+        cur.tick(p);
+        move(p);
+      }
     }, 1000);
-    setInterval(drift, 60000);
   }
 
   if (!preview) {
