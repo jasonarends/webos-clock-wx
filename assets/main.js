@@ -79,12 +79,14 @@
     driftY = (Math.random() - .5) * 220;
   }
 
-  function placeNow() {
-    faceEl.style.transition = "none";
-    center();
-    void faceEl.offsetWidth;
-    faceEl.style.transition = "";
+  function instantly(el, fn) {
+    el.style.transition = "none";
+    fn();
+    void el.offsetWidth;
+    el.style.transition = "";
   }
+
+  function placeNow() { instantly(faceEl, center); }
 
   function jump() {
     pickDrift();
@@ -139,10 +141,7 @@
     state.lat = l ? l.lat : 40;
     state.lon = l ? l.lon : -new Date().getTimezoneOffset() / 4;
     if (l && !(loadCachedForecast() && preview)) fetchWx();
-    nightEl.style.transition = "none";
-    shade();
-    void nightEl.offsetWidth;
-    nightEl.style.transition = "";
+    instantly(nightEl, shade);
     show(wanted());
     setInterval(shade, 60000);
     setInterval(function () {
