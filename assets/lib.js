@@ -10,7 +10,7 @@ var Lib = (function () {
     ["blue", "Blue", "#6f8dff"], ["violet", "Violet", "#c07bff"], ["white", "White", "#f2f2f2"]
   ];
   var ROTATE_MINUTES = [0, 15, 60, 180];
-  var NIGHT_DIMS = [[0, "Off"], [30, "Light"], [50, "Strong"]];
+  var NIGHT_DIMS = [[0, "Off"], [30, "Low (30%)"], [50, "High (50%)"]];
   var DUSK_ALT = -6;
 
   var WMO = {
