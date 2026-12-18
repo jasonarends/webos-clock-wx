@@ -22,12 +22,12 @@ html, body { margin: 0; width: 100%; height: 100%; background: #000; color: #e8e
 
 .ink { display: flex; align-items: center; gap: 46px; }
 .ink svg.digits { height: 230px; overflow: visible; }
-.ink path { fill: none; stroke: #f2f2f2; stroke-width: 10; stroke-linecap: round; stroke-linejoin: round; }
+.ink path { fill: none; stroke: #999; stroke-width: 10; stroke-linecap: round; stroke-linejoin: round; }
 .ink .draw path { stroke-dasharray: 1; stroke-dashoffset: 1; animation: ink 1.4s cubic-bezier(.5,0,.3,1) forwards; }
 @keyframes ink { to { stroke-dashoffset: 0; } }
 .ink .erase path { stroke-dasharray: 1; animation: inkerase .9s cubic-bezier(.5,0,.3,1) forwards; }
 @keyframes inkerase { from { stroke-dashoffset: 0; } to { stroke-dashoffset: -1; } }
-.ink .side { font-size: 30px; font-weight: 500; line-height: 1.5; }
+.ink .side { font-size: 30px; font-weight: 500; line-height: 1.5; opacity: .75; }
 .ink .side .big { font-size: 64px; font-weight: 300; }
 .ink .side .icon { width: 40px; height: 40px; margin-right: 10px; }
 
@@ -129,16 +129,16 @@ html, body { margin: 0; width: 100%; height: 100%; background: #000; color: #e8e
 .almanac .bar i { position: absolute; top: 0; bottom: 0; border-radius: 3px; background: linear-gradient(90deg, #7fd8ff, #ffb36b); }
 .almanac .hl { display: flex; justify-content: space-between; font-size: 24px; opacity: .7; margin-top: 10px; }
 
-.segment { --seg: #ffb347; color: var(--seg); }
+.segment { --seg: #ffb347; --lit: color-mix(in srgb, var(--seg) 60%, #000); color: var(--lit); }
 .segment .row { display: flex; align-items: flex-start; gap: 22px; }
 .segment svg { overflow: visible; }
-.segment .seg { fill: var(--seg); filter: drop-shadow(0 0 3px var(--seg)) drop-shadow(0 0 14px color-mix(in srgb, var(--seg) 45%, transparent)); }
-.segment .off, .segment .seg.dark { fill-opacity: .045; filter: none; }
+.segment .seg { fill: var(--lit); filter: drop-shadow(0 0 3px var(--lit)) drop-shadow(0 0 14px color-mix(in srgb, var(--lit) 45%, transparent)); }
+.segment .off, .segment .seg.dark { fill-opacity: .075; filter: none; }
 .segment .ind { display: flex; flex-direction: column; gap: 26px; padding-top: 30px; font-family: Jost; font-size: 22px; letter-spacing: 4px; }
 .segment .ind div { display: flex; align-items: center; gap: 12px; }
-.segment .ind i { width: 16px; height: 16px; border-radius: 50%; background: var(--seg); box-shadow: 0 0 4px var(--seg), 0 0 14px color-mix(in srgb, var(--seg) 45%, transparent); }
-.segment .ind i.off, .segment .ind i.dark { background: color-mix(in srgb, var(--seg) 6%, transparent); box-shadow: none; }
-.segment .ind span { opacity: .55; }
+.segment .ind i { width: 16px; height: 16px; border-radius: 50%; background: var(--lit); box-shadow: 0 0 4px var(--lit), 0 0 14px color-mix(in srgb, var(--lit) 45%, transparent); }
+.segment .ind i.off, .segment .ind i.dark { background: color-mix(in srgb, var(--lit) 10%, transparent); box-shadow: none; }
+.segment .ind span { opacity: .85; }
 .segment .wxrow { margin-top: 40px; align-items: center; }
 .segment .cond { font-family: Jost; font-size: 30px; letter-spacing: 6px; text-transform: uppercase; opacity: .8; }
 .segment .ind.dark, .segment .cond.dark { opacity: 0; }
