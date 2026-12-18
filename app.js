@@ -89,6 +89,8 @@
         var c = Lib.SEG_COLORS.filter(function (x) { return x[0] === v; })[0];
         return '<i class="sw" style="background:' + c[2] + '"></i>' + c[1] + (segmentUnused() ? '<small>Segment style only</small>' : '');
       } },
+    { id: "nightDim", label: "Night dimming", values: function () { return Lib.NIGHT_DIMS.map(function (d) { return d[0]; }); },
+      show: function (v) { return Lib.NIGHT_DIMS.filter(function (d) { return d[0] === v; })[0][1] + (v ? '<small>After sunset</small>' : ''); } },
     { id: "units", label: "Temperature", values: function () { return ["F", "C"]; }, show: function (v) { return "°" + v; } },
     { id: "location", label: "City", press: openSearch, show: function (v) { return v ? esc(cityLabel(v)) : "Choose…"; } },
     { id: "screensaver", label: "Screensaver", press: toggleScreensaver, show: screensaverLabel },

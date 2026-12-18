@@ -5,7 +5,7 @@
   var params = new URLSearchParams(location.search);
   var preview = params.has("preview");
   var state = { settings: null, wx: null, lat: 0, lon: 0 };
-  var faceEl = document.getElementById("face"), bgEl = document.getElementById("bg");
+  var faceEl = document.getElementById("face"), bgEl = document.getElementById("bg"), nightEl = document.getElementById("night");
   var MOVE_AT_SECOND = 30;
   var cur = null, curName = "", driftX = 0, driftY = 0, wxTimer = 0, moveTimers = [], movedMinute = -1, wxWaiting = false;
 
@@ -125,6 +125,10 @@
     }, cur ? 1200 : 0);
   }
 
+  function shade() {
+    nightEl.style.opacity = Lib.nightShade(state.settings, Astro.sun(new Date(), state.lat, state.lon).alt).toFixed(3);
+  }
+
   function wanted() {
     return preview ? state.settings.face : Lib.faceAt(state.settings, new Date());
   }
@@ -135,7 +139,12 @@
     state.lat = l ? l.lat : 40;
     state.lon = l ? l.lon : -new Date().getTimezoneOffset() / 4;
     if (l && !(loadCachedForecast() && preview)) fetchWx();
+    nightEl.style.transition = "none";
+    shade();
+    void nightEl.offsetWidth;
+    nightEl.style.transition = "";
     show(wanted());
+    setInterval(shade, 60000);
     setInterval(function () {
       if (wanted() !== curName) show(wanted());
       else if (cur) {

@@ -9,11 +9,11 @@ test("normalizeSettings fills every field from defaults", () => {
 });
 
 test("normalizeSettings keeps valid values and drops invalid ones", () => {
-  const s = Lib.normalizeSettings({ face: "segment", rotateMinutes: 15, segColor: "cyan", units: "C",
+  const s = Lib.normalizeSettings({ face: "segment", rotateMinutes: 15, segColor: "cyan", units: "C", nightDim: 50,
     location: { name: "Kansas City", region: "Missouri", lat: 39.1, lon: -94.58 } });
-  assert.deepEqual(s, { face: "segment", rotateMinutes: 15, segColor: "cyan", units: "C",
+  assert.deepEqual(s, { face: "segment", rotateMinutes: 15, segColor: "cyan", units: "C", nightDim: 50,
     location: { name: "Kansas City", region: "Missouri", lat: 39.1, lon: -94.58 } });
-  const bad = Lib.normalizeSettings({ face: "nope", rotateMinutes: 7, segColor: "pink", units: "K",
+  const bad = Lib.normalizeSettings({ face: "nope", rotateMinutes: 7, segColor: "pink", units: "K", nightDim: 45,
     location: { name: "X", lat: 200, lon: 0 } });
   assert.deepEqual(bad, Lib.DEFAULTS);
 });
@@ -91,4 +91,14 @@ test("phrase keeps one column of leads for a whole five-minute slot", () => {
       assert.equal(Lib.LEADS[m - r].indexOf(Lib.phrase(h, m)[0]), Lib.LEADS[0].indexOf(exact[0]), `${h}:${m}`);
     }
   }
+});
+
+test("nightShade is off by day and reaches the chosen dimming by civil dusk", () => {
+  const s = { nightDim: 50 };
+  assert.equal(Lib.nightShade(s, 10), 0);
+  assert.equal(Lib.nightShade(s, 0), 0);
+  assert.equal(Lib.nightShade(s, -3), .25);
+  assert.equal(Lib.nightShade(s, -6), .5);
+  assert.equal(Lib.nightShade(s, -40), .5);
+  assert.equal(Lib.nightShade({ nightDim: 0 }, -40), 0);
 });

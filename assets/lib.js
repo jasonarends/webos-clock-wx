@@ -10,6 +10,8 @@ var Lib = (function () {
     ["blue", "Blue", "#6f8dff"], ["violet", "Violet", "#c07bff"], ["white", "White", "#f2f2f2"]
   ];
   var ROTATE_MINUTES = [0, 15, 60, 180];
+  var NIGHT_DIMS = [[0, "Off"], [30, "Light"], [50, "Strong"]];
+  var DUSK_ALT = -6;
 
   var WMO = {
     0: ["Clear", "clear"], 1: ["Mostly clear", "partly"], 2: ["Partly cloudy", "partly"], 3: ["Overcast", "cloud"],
@@ -24,7 +26,7 @@ var Lib = (function () {
     95: ["Thunderstorm", "storm"], 96: ["Thunderstorm, hail", "storm"], 99: ["Thunderstorm, hail", "storm"]
   };
 
-  var DEFAULTS = { face: "hairline", rotateMinutes: 0, segColor: "amber", units: "F", location: null };
+  var DEFAULTS = { face: "hairline", rotateMinutes: 0, segColor: "amber", units: "F", nightDim: 30, location: null };
 
   function ids(list) { return list.map(function (x) { return x[0]; }); }
   function isNum(x, lo, hi) { return typeof x === "number" && isFinite(x) && x >= lo && x <= hi; }
@@ -36,10 +38,19 @@ var Lib = (function () {
     out.rotateMinutes = ROTATE_MINUTES.indexOf(r.rotateMinutes) >= 0 ? r.rotateMinutes : DEFAULTS.rotateMinutes;
     out.segColor = ids(SEG_COLORS).indexOf(r.segColor) >= 0 ? r.segColor : DEFAULTS.segColor;
     out.units = r.units === "C" ? "C" : "F";
+    out.nightDim = ids(NIGHT_DIMS).indexOf(r.nightDim) >= 0 ? r.nightDim : DEFAULTS.nightDim;
     var l = r.location;
     out.location = l && typeof l.name === "string" && isNum(l.lat, -90, 90) && isNum(l.lon, -180, 180) ?
       { name: l.name.slice(0, 60), region: typeof l.region === "string" ? l.region.slice(0, 60) : "", lat: l.lat, lon: l.lon } : null;
     return out;
+  }
+
+  /**
+   * Returns how much to darken the screen, from 0 to 1, for the sun's altitude in degrees: nothing while the sun is up,
+   * rising to the chosen night dimming by civil dusk.
+   */
+  function nightShade(settings, sunAlt) {
+    return settings.nightDim / 100 * Math.min(Math.max(sunAlt / DUSK_ALT, 0), 1);
   }
 
   /** Returns the face shown at `date`: the chosen face, or with rotation on, the one whose turn it is. */
@@ -157,8 +168,8 @@ var Lib = (function () {
   }
 
   return {
-    FACES: FACES, SEG_COLORS: SEG_COLORS, ROTATE_MINUTES: ROTATE_MINUTES, DEFAULTS: DEFAULTS,
-    normalizeSettings: normalizeSettings, faceAt: faceAt, forecastUrl: forecastUrl, geocodeUrl: geocodeUrl,
+    FACES: FACES, SEG_COLORS: SEG_COLORS, ROTATE_MINUTES: ROTATE_MINUTES, NIGHT_DIMS: NIGHT_DIMS, DEFAULTS: DEFAULTS,
+    normalizeSettings: normalizeSettings, nightShade: nightShade, faceAt: faceAt, forecastUrl: forecastUrl, geocodeUrl: geocodeUrl,
     parseForecast: parseForecast, condition: condition, clockParts: clockParts, phrase: phrase, LEADS: LEADS, phaseName: phaseName,
     mix: mix, skyColors: skyColors, skyPos: skyPos
   };
