@@ -1,6 +1,6 @@
 {
     "id": "com.jasonarends.clockwx",
-    "version": "0.1.3",
+    "version": "0.1.4",
     "vendor": "Jason Arends",
     "type": "web",
     "main": "index.html",

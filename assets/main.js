@@ -79,12 +79,16 @@
     driftY = (Math.random() - .5) * 220;
   }
 
-  function jump() {
-    pickDrift();
+  function placeNow() {
     faceEl.style.transition = "none";
     center();
     void faceEl.offsetWidth;
     faceEl.style.transition = "";
+  }
+
+  function jump() {
+    pickDrift();
+    placeNow();
   }
 
   function move(p) {
@@ -115,7 +119,7 @@
       cur = Faces.create(name, { face: faceEl, bg: bgEl, state: state });
       cur.tick(Lib.clockParts(new Date()));
       cur.wx();
-      center();
+      placeNow();
       bgEl.style.opacity = 1;
       faceEl.style.opacity = 1;
     }, cur ? 1200 : 0);
