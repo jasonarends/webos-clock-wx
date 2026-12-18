@@ -4,6 +4,7 @@ html, body { margin: 0; width: 100%; height: 100%; background: #000; color: #e8e
 #stage { position: absolute; inset: 0; }
 #bg { position: absolute; inset: 0; transition: opacity 1.2s; }
 #bg canvas { width: 100%; height: 100%; display: block; }
+#night { position: absolute; inset: 0; background: #000; opacity: 0; pointer-events: none; transition: opacity 5s linear; }
 #face { position: absolute; left: 50%; top: 50%; transition: transform 3s ease-in-out, opacity 1.2s; }
 .wx-cond { text-transform: uppercase; letter-spacing: .18em; }
 .icon { display: inline-block; vertical-align: middle; }
@@ -22,12 +23,12 @@ html, body { margin: 0; width: 100%; height: 100%; background: #000; color: #e8e
 
 .ink { display: flex; align-items: center; gap: 46px; }
 .ink svg.digits { height: 230px; overflow: visible; }
-.ink path { fill: none; stroke: #999; stroke-width: 10; stroke-linecap: round; stroke-linejoin: round; }
+.ink path { fill: none; stroke: #c2c2c2; stroke-width: 10; stroke-linecap: round; stroke-linejoin: round; }
 .ink .draw path { stroke-dasharray: 1; stroke-dashoffset: 1; animation: ink 1.4s cubic-bezier(.5,0,.3,1) forwards; }
 @keyframes ink { to { stroke-dashoffset: 0; } }
 .ink .erase path { stroke-dasharray: 1; animation: inkerase .9s cubic-bezier(.5,0,.3,1) forwards; }
 @keyframes inkerase { from { stroke-dashoffset: 0; } to { stroke-dashoffset: -1; } }
-.ink .side { font-size: 30px; font-weight: 500; line-height: 1.5; opacity: .75; }
+.ink .side { font-size: 30px; font-weight: 500; line-height: 1.5; opacity: .85; }
 .ink .side .big { font-size: 64px; font-weight: 300; }
 .ink .side .icon { width: 40px; height: 40px; margin-right: 10px; }
 
@@ -129,7 +130,7 @@ html, body { margin: 0; width: 100%; height: 100%; background: #000; color: #e8e
 .almanac .bar i { position: absolute; top: 0; bottom: 0; border-radius: 3px; background: linear-gradient(90deg, #7fd8ff, #ffb36b); }
 .almanac .hl { display: flex; justify-content: space-between; font-size: 24px; opacity: .7; margin-top: 10px; }
 
-.segment { --seg: #ffb347; --lit: color-mix(in srgb, var(--seg) 60%, #000); color: var(--lit); }
+.segment { --seg: #ffb347; --lit: color-mix(in srgb, var(--seg) 80%, #000); color: var(--lit); }
 .segment .row { display: flex; align-items: flex-start; gap: 22px; }
 .segment svg { overflow: visible; }
 .segment .seg { fill: var(--lit); filter: drop-shadow(0 0 3px var(--lit)) drop-shadow(0 0 14px color-mix(in srgb, var(--lit) 45%, transparent)); }
