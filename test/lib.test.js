@@ -111,6 +111,7 @@ test("madeUpDepartures gives distinct destinations at later times that fit the b
   lines.forEach(l => assert.equal(l.length, Lib.BOARD_W));
   const late = Lib.madeUpDepartures(new Date(2027, 0, 1, 11, 50), 1, () => 0);
   assert.deepEqual(late, ["DENVER     12:00"]);
+  assert.deepEqual(Lib.madeUpDepartures(new Date(2027, 0, 1, 23, 55), 1, () => 0), ["DENVER     00:05"]);
 });
 
 test("madeUpDepartures returns when fewer distinct cities fit than lines asked", () => {

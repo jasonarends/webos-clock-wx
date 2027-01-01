@@ -110,7 +110,7 @@ var Lib = (function () {
       t += (10 + Math.floor(rand() * 5) * 5) * 60000;
       var at = new Date(t), h = at.getHours(), m = at.getMinutes();
       m = m - m % 5;
-      out.push(pad(d, CITY_LEN + 1) + padLeft(h + ":" + (m < 10 ? "0" : "") + m, BOARD_W - CITY_LEN - 1));
+      out.push(pad(d, CITY_LEN + 1) + padLeft((h < 10 ? "0" : "") + h + ":" + (m < 10 ? "0" : "") + m, BOARD_W - CITY_LEN - 1));
     }
     return out;
   }
