@@ -1,6 +1,6 @@
 {
     "id": "com.webos.app.screensaver",
-    "version": "0.1.6",
+    "version": "0.1.7",
     "vendor": "Clock & WX",
     "type": "web",
     "main": "index.html",
