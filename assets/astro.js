@@ -77,10 +77,10 @@ var Astro = (function () {
       for (var day = dayStart(date, -1); !blue && day.getMonth() === date.getMonth(); day = dayStart(day, -1)) blue = fullMoonOn(day);
       out.push((supermoon && blue ? "Super blue moon" : supermoon ? "Supermoon" : blue ? "Blue moon" : "Full moon") + " tonight");
     }
-    if (crosses(a.elong, b.elong, 0)) out.push("New moon tonight · dark skies for stargazing");
     SHOWERS.forEach(function (s) {
       if (s[0] === date.getMonth() && s[1] === date.getDate() && (north || !s[3])) out.push(s[2] + " meteor shower peaks tonight");
     });
+    if (crosses(a.elong, b.elong, 0)) out.push("New moon tonight · dark skies for stargazing");
     return out;
   }
 

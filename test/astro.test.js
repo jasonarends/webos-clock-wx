@@ -64,3 +64,10 @@ test("events note meteor shower peaks, skipping northern-only showers in the sou
   assert.deepEqual(Astro.events(new Date(2027, 0, 3, 21), 39).includes("Quadrantid meteor shower peaks tonight"), true);
   assert.deepEqual(Astro.events(new Date(2027, 0, 3, 21), -33).includes("Quadrantid meteor shower peaks tonight"), false);
 });
+
+test("events put a meteor shower ahead of a new moon on the same night", () => {
+  process.env.TZ = "America/Chicago";
+  const notes = Astro.events(new Date(2027, 4, 6, 21), 39);
+  assert.equal(notes[0], "Eta Aquariid meteor shower peaks tonight");
+  assert.ok(notes.includes("New moon tonight · dark skies for stargazing"), notes.join());
+});

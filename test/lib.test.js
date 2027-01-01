@@ -134,19 +134,37 @@ test("words is usually the plain phrase and holds each choice for a five-minute 
   for (let mi = 0; mi < 7 * 1440; mi++) {
     const d = new Date(2027, 1, 1, 0, mi);
     total++;
-    if (Lib.words(d).join() === Lib.phrase(d.getHours(), d.getMinutes()).join()) plain++;
+    if (Lib.words(d).phrase.join() === Lib.phrase(d.getHours(), d.getMinutes()).join()) plain++;
   }
   assert.ok(plain / total > 0.8 && plain / total < 0.95, `plain share ${plain / total}`);
   assert.deepEqual(Lib.words(new Date(2027, 1, 3, 14, 41)), Lib.words(new Date(2027, 1, 3, 14, 41, 50)));
 });
 
 test("words marks the new year without naming other holidays", () => {
-  assert.deepEqual(Lib.words(new Date(2027, 11, 31, 23, 57)), ["Almost", "a new year", "get ready"]);
-  assert.deepEqual(Lib.words(new Date(2028, 0, 1, 0, 10)), ["Happy", "New Year", "everyone"]);
-  assert.equal(Lib.words(new Date(2027, 11, 31, 21, 3)).at(-1), "on New Year's Eve");
+  assert.deepEqual(Lib.words(new Date(2027, 11, 31, 23, 57)), { phrase: ["Almost", "a new year", "get ready"], showClock: false });
+  assert.deepEqual(Lib.words(new Date(2028, 0, 1, 0, 10)), { phrase: ["Happy", "New Year", "everyone"], showClock: true });
+  assert.equal(Lib.words(new Date(2027, 11, 31, 21, 3)).phrase.at(-1), "on New Year's Eve");
 });
 
 test("every hour has a playful special with a lead, a lit middle and a tail", () => {
   for (let h = 0; h < 24; h++) assert.ok(Lib.AT_HOURS.some(s => (s[0] <= s[1] ? h >= s[0] && h < s[1] : h >= s[0] || h < s[1])), `none at ${h}`);
   for (const s of Lib.AT_HOURS) assert.equal(s[2].length, 3, s[2].join(" "));
+});
+
+test("words shows the clock whenever the phrase doesn't tell the time, and never pairs a precise lead with a vague tail", () => {
+  const vague = ["or thereabouts", "give or take", "ish", "if the clock is right", "by my reckoning", "more or less"];
+  for (let mi = 0; mi < 14 * 1440; mi++) {
+    const w = Lib.words(new Date(2027, 2, 1, 0, mi));
+    if (Lib.AT_HOURS.some(s => s[2] === w.phrase)) assert.ok(w.showClock, w.phrase.join(" "));
+    if (["Exactly", "Right at"].includes(w.phrase[0])) assert.ok(!vague.includes(w.phrase.at(-1)), w.phrase.join(" "));
+  }
+});
+
+test("no playful phrase shows more than about once a day", () => {
+  const seen = new Map();
+  for (let d = 0; d < 365; d++) for (let slot = 0; slot < 288; slot++) {
+    const w = Lib.words(new Date(2027, 0, 1 + d, 0, slot * 5));
+    if (Lib.AT_HOURS.some(s => s[2] === w.phrase)) seen.set(w.phrase.join(" "), (seen.get(w.phrase.join(" ")) || 0) + 1);
+  }
+  for (const [p, n] of seen) assert.ok(n / 365 <= 1, `${p} shows ${(n / 365).toFixed(2)} times a day`);
 });

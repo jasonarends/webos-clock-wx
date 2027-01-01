@@ -214,8 +214,13 @@ var Lib = (function () {
     [15, 17, ["Tea", "time", "in some circles"]], [17, 18, ["It's", "five o'clock", "here too"]],
     [18, 21, ["Dinner", "o'clock", "or thereabouts"]], [19, 22, ["Prime", "couch time", "well earned"]],
     [21, 23, ["Almost", "bedtime", "in theory"]], [21, 24, ["One more", "episode", "then bed"]],
-    [21, 24, ["Pyjama", "o'clock", "officially"]], [0, 24, ["It's", "five o'clock", "somewhere"]],
-    [0, 24, ["Time", "flies", "apparently"]], [9, 17, ["A good time for", "a stretch", "go on"]]
+    [21, 24, ["Pyjama", "o'clock", "officially"]], [11, 14, ["It's", "five o'clock", "somewhere"]],
+    [14, 17, ["Time", "flies", "apparently"]], [10, 12, ["A good time for", "a stretch", "go on"]],
+    [8, 10, ["The", "morning rush", "or not"]], [9, 11, ["Mid-morning", "already", "somehow"]],
+    [13, 15, ["The", "post-lunch lull", "totally normal"]], [14, 16, ["Peak", "nap time", "if only"]],
+    [16, 18, ["The home", "stretch", "of the day"]], [17, 19, ["Time to", "unwind", "go on"]],
+    [18, 20, ["What's for", "dinner", "tonight"]], [20, 22, ["Evening", "unwinding", "in progress"]],
+    [16, 17, ["Nearly", "home time", "for some"]], [19, 21, ["Lights", "down low", "just right"]]
   ];
   var PLAYFUL_LEADS = ["Roughly", "Give or take", "Somewhere near", "More or less", "Suspiciously close to", "Round about", "Ballpark"];
   var PLAYFUL_TAILS = ["or thereabouts", "give or take", "ish", "if the clock is right", "by my reckoning", "more or less"];
@@ -229,16 +234,26 @@ var Lib = (function () {
   }
   function pick(list, r) { return list[Math.floor(r * list.length)]; }
   function inHours(h, from, to) { return from <= to ? h >= from && h < to : h >= from || h < to; }
-  function withTail(words, tail) { return words.length > 2 ? words.slice(0, -1).concat([tail]) : words.concat([tail]); }
+  var PRECISE_LEADS = { "Exactly": 1, "Right at": 1 };
+  function withTail(words, tail) {
+    var lead = PRECISE_LEADS[words[0]] ? "It's" : words[0], rest = words.slice(1);
+    return [lead].concat(rest.length > 1 ? rest.slice(0, -1) : rest, [tail]);
+  }
 
   /**
    * Returns the Words face's phrase for `date`: usually phrase(h, m), but now and then a playful one such as
-   * ["Lunch", "o'clock", "give or take"]. The choice holds for each five-minute slot of each day.
+   * ["Lunch", "o'clock", "give or take"]. The choice holds for each five-minute slot of each day. `showClock` is true if
+   * the phrase doesn't tell the time, so the face should show it elsewhere; false otherwise.
    */
   function words(date) {
+    var w = chooseWords(date);
+    return { phrase: w, showClock: AT_HOURS.some(function (s) { return s[2] === w; }) || w === NEW_YEAR };
+  }
+  var NEW_YEAR = ["Happy", "New Year", "everyone"];
+  function chooseWords(date) {
     var h = date.getHours(), m = date.getMinutes(), slot = (h * 60 + Math.round(m / 5) * 5) / 5, base = phrase(h, m);
     var exact = AT_MINUTE[h + ":" + m], mo = date.getMonth(), day = date.getDate();
-    if (mo === 0 && day === 1 && h === 0 && m < 30) return ["Happy", "New Year", "everyone"];
+    if (mo === 0 && day === 1 && h === 0 && m < 30) return NEW_YEAR;
     if (mo === 11 && day === 31 && h === 23 && m >= 55) return ["Almost", "a new year", "get ready"];
     if (exact && slotRand(date, h * 60 + m, 1) < AT_MINUTE_SHARE) return exact;
     if (mo === 11 && day === 31 && h >= 18) return withTail(base, "on New Year's Eve");

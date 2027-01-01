@@ -20,7 +20,7 @@ var Faces = (function () {
   var FADE_MS = 3000, FADE_HOLD_MS = 1000, PIECE_MS = 700, SPREAD_MS = 1400, HOLD_MS = 300;
   var OFF_MS = 30, ON_MS = 50, FLICKER_MS = 160, FAIL_SPREAD_MS = 1200, FLICKER_EVERY_MS = [20000, 60000], FLICKER_SHARE = .8, FAILING_SHARE = 1 / 3;
   var HAIRLINE_PIECE_MS = 2000, GHOST_CHANCE = 1 / 20, GHOST_MS = 6000, GHOST_TRIES = 20;
-  var GHOSTS = ["?", "&", "%", "∞", "§", "☾", "★", "♪", "👻", "🐈", "🌙", "🦉", "👁", "🍀", "🔑", "🎈", "☕", "🪐", "🌵", "🐙"];
+  var GHOSTS = ["?", "&", "%", "∞", "§", "★", "♪", "👻", "🐈", "🌙", "🦉", "👁", "🍀", "🔑", "🎈", "☕", "🪐", "🌵", "🐙"];
   var DRIP_CHANCE = 1 / 15, DRIP_RUN_MS = 2600, DRIP_HOLD_MS = 1500, DRIP_DRY_MS = 4000;
   var JACKPOT_CHANCE = 1 / 40, JACKPOT_MS = 1800, JACKPOT_STAGGER_MS = 500, JACKPOT_HOLD_MS = 2500;
   var STUCK_CHANCE = 1 / 20, STUCK_MS = 4000, STUCK_TWITCH_MS = 350, CATCHUP_MS = 700;
@@ -321,7 +321,24 @@ var Faces = (function () {
     faces.hairline = function () {
       var f = el('<div class="hairline"><div class="time"></div><div class="wx"></div></div>');
       var tEl = f.querySelector(".time"), last = "", mv = scatterMove(".ch, .ap, .wx > *", HAIRLINE_PIECE_MS);
+      var drawable = null;
+      function drawableGhosts() {
+        if (drawable) return drawable;
+        var cv = document.createElement("canvas"), cx = cv.getContext("2d");
+        cv.width = cv.height = 48;
+        function print(ch) {
+          cx.clearRect(0, 0, 48, 48);
+          cx.font = "40px Jost, sans-serif"; cx.textBaseline = "top"; cx.fillStyle = "#fff";
+          cx.fillText(ch, 4, 4);
+          return [].join.call(cx.getImageData(0, 0, 48, 48).data);
+        }
+        var missing = print("\uDBFF\uDFFD"), blank = print(" ");
+        drawable = GHOSTS.filter(function (ch) { var p = print(ch); return p !== missing && p !== blank; });
+        return drawable;
+      }
       function ghost() {
+        var glyphs = drawableGhosts();
+        if (!glyphs.length) return;
         var box = env.bg.getBoundingClientRect(), face = env.face.getBoundingClientRect(), size = box.height * .2;
         for (var i = 0; i < GHOST_TRIES; i++) {
           var x = box.left + size + Math.random() * (box.width - 2 * size), y = box.top + size + Math.random() * (box.height - 2 * size);
@@ -330,7 +347,7 @@ var Faces = (function () {
         if (i === GHOST_TRIES) return;
         var g = document.createElement("span");
         g.className = "ghost";
-        g.textContent = GHOSTS[Math.floor(Math.random() * GHOSTS.length)];
+        g.textContent = glyphs[Math.floor(Math.random() * glyphs.length)];
         g.style.left = (x - box.left) / box.width * 100 + "%";
         g.style.top = (y - box.top) / box.height * 100 + "%";
         g.style.animationDuration = GHOST_MS + "ms";
@@ -520,10 +537,10 @@ var Faces = (function () {
       var hh = f.querySelector("#hh"), mh = f.querySelector("#mh"), sh = f.querySelector("#sh"), raf = 0, stuck = null;
       function secondAngle(d, s) {
         if (!stuck) return s * 6;
-        var el = d - stuck.at, real = s * 6;
+        var elapsed = d - stuck.at, real = s * 6;
         if (real < stuck.angle - 180) real += 360;
-        if (el < STUCK_MS) return stuck.angle + (Math.floor(el / STUCK_TWITCH_MS) % 2 ? 6 : 0);
-        if (el < STUCK_MS + CATCHUP_MS) { var k = (el - STUCK_MS) / CATCHUP_MS; return stuck.angle + (real - stuck.angle) * k * k * (3 - 2 * k); }
+        if (elapsed < STUCK_MS) return stuck.angle + (Math.floor(elapsed / STUCK_TWITCH_MS) % 2 ? 6 : 0);
+        if (elapsed < STUCK_MS + CATCHUP_MS) { var k = (elapsed - STUCK_MS) / CATCHUP_MS; return stuck.angle + (real - stuck.angle) * k * k * (3 - 2 * k); }
         stuck = null;
         return s * 6;
       }
@@ -564,11 +581,12 @@ var Faces = (function () {
     };
 
     faces.words = function () {
-      var f = el('<div class="words"><div class="phrase"></div><div class="sub"></div></div>');
+      var f = el('<div class="words"><div class="phrase"></div><div class="sub"><span class="clock"></span><span class="wxs"></span></div></div>');
       var last = "";
       return {
         tick: function (p) {
-          var w = Lib.words(new Date()), key = w.join(" ");
+          var chosen = Lib.words(new Date()), w = chosen.phrase, key = w.join(" ");
+          f.querySelector(".clock").textContent = chosen.showClock ? p.h12 + ":" + p.mm + " " + p.ap + " ·" : "";
           if (key === last) return;
           var old = last.split(" ");
           f.querySelector(".phrase").innerHTML = w.map(function (x, i) {
@@ -579,7 +597,7 @@ var Faces = (function () {
         },
         wx: function () {
           var w = wxInfo();
-          f.querySelector(".sub").innerHTML = icon(w.kind) + '<span>' + (st.wx ? w.t + '° and ' + w.cond.toLowerCase() + (city ? ' in ' + city : '') +
+          f.querySelector(".wxs").innerHTML = icon(w.kind) + '<span>' + (st.wx ? w.t + '° and ' + w.cond.toLowerCase() + (city ? ' in ' + city : '') +
             ' · high ' + w.hi + '°, low ' + w.lo + '°' : w.cond) + '</span>';
         }
       };
@@ -598,7 +616,7 @@ var Faces = (function () {
         '<g id="mk"><circle cx="' + (GC + GR) + '" cy="' + GC + '" r="15" fill="#000" stroke="#fff" stroke-width="5"/></g>' +
         '<text class="lab now" id="nowt" text-anchor="middle"></text>' +
         '</svg><div class="center"><div class="t"></div><div class="d"></div><div class="wx"></div></div></div>');
-      var mk = f.querySelector("#mk"), shine = f.querySelector(".shine"), deg = null, sweeping = false, lastT = null, marked = {};
+      var mk = f.querySelector("#mk"), label = f.querySelector("#nowt"), shine = f.querySelector(".shine"), deg = null, sweeping = false, lastT = null, marked = {};
       mk.style.transformOrigin = GC + "px " + GC + "px";
       mk.style.opacity = 0;
       function turn(d, ms) { mk.style.transition = ms ? "transform " + ms + "ms cubic-bezier(.45,0,.55,1)" : ""; mk.style.transform = "rotate(" + d + "deg)"; }
@@ -612,10 +630,11 @@ var Faces = (function () {
       function sweep() {
         if (sweeping || deg === null) return;
         sweeping = true;
+        label.style.transition = "opacity 600ms"; label.style.opacity = 0;
         turn(GA, SWEEP_LEG_MS);
         later(SWEEP_LEG_MS, function () { turn(GA + GS, SWEEP_LEG_MS * 1.5); });
         later(SWEEP_LEG_MS * 2.5, function () { turn(deg, SWEEP_LEG_MS); });
-        later(SWEEP_LEG_MS * 3.5, function () { turn(deg, 0); sweeping = false; });
+        later(SWEEP_LEG_MS * 3.5, function () { turn(deg, 0); label.style.opacity = ""; sweeping = false; });
       }
       function notice(wx) {
         var t = Math.round(wx.temp), hi = Math.round(wx.hi), lo = Math.round(wx.lo), day = new Date().toDateString();
