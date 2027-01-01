@@ -60,7 +60,13 @@ var Lib = (function () {
   function pad(text, n) { return (text + new Array(n + 1).join(" ")).slice(0, n); }
   function padLeft(text, n) { return (new Array(n + 1).join(" ") + text).slice(-n); }
 
-  var NEAR_KM = 300, FAR_KM = 3000, MAIN_AIRPORT_KM = 80, CITY_LEN = 10;
+  var NEAR_KM = 300, FAR_KM = 3000, MAIN_AIRPORT_KM = 80, CITY_LEN = 9, MIN_CITIES = 4;
+
+  function boardCities(names) {
+    var seen = {};
+    names.forEach(function (c) { seen[c.slice(0, CITY_LEN).trim()] = 1; });
+    return Object.keys(seen);
+  }
 
   function km(lat1, lon1, lat2, lon2) {
     var r = Math.PI / 180, a = Math.sin((lat2 - lat1) * r / 2), b = Math.sin((lon2 - lon1) * r / 2);
@@ -74,7 +80,7 @@ var Lib = (function () {
    * @param {Array} airports Rows of [IATA code, lat, lon, city, 1 if large else 0].
    */
   function localFlights(airports, lat, lon) {
-    if (!airports || !airports.length) return { code: "", cities: DESTINATIONS };
+    if (!airports || !airports.length) return { code: "", cities: boardCities(DESTINATIONS) };
     function nearest(list) {
       var pick = null, best = Infinity;
       list.forEach(function (a) { var d = km(lat, lon, a[1], a[2]); if (d < best) { best = d; pick = a; } });
@@ -82,27 +88,26 @@ var Lib = (function () {
     }
     var big = nearest(airports.filter(function (a) { return a[4]; }));
     var home = big.a && big.d < MAIN_AIRPORT_KM ? big.a : nearest(airports).a;
-    var cities = {};
-    airports.forEach(function (a) {
+    var list = boardCities(airports.filter(function (a) {
       var d = km(home[1], home[2], a[1], a[2]);
-      if (a[4] && d > NEAR_KM && d < FAR_KM && a[3] !== home[3]) cities[a[3]] = 1;
-    });
-    var list = Object.keys(cities);
-    return { code: home[0], cities: list.length >= 4 ? list : DESTINATIONS };
+      return a[4] && d > NEAR_KM && d < FAR_KM && a[3] !== home[3];
+    }).map(function (a) { return a[3]; }));
+    return { code: home[0], cities: list.length >= MIN_CITIES ? list : boardCities(DESTINATIONS) };
   }
 
   /** Returns `n` invented departure lines after `date` to some of `cities`, such as "DENVER     5:40P", chosen by `rand` (0 to 1). */
   function madeUpDepartures(date, n, rand, cities) {
     var out = [], used = {}, t = date.getTime();
-    cities = cities || DESTINATIONS;
+    cities = boardCities(cities || DESTINATIONS);
+    n = Math.min(n, cities.length);
     while (out.length < n) {
-      var d = cities[Math.floor(rand() * cities.length)].slice(0, CITY_LEN).trim();
+      var d = cities[Math.floor(rand() * cities.length)];
       if (used[d]) continue;
       used[d] = 1;
       t += (10 + Math.floor(rand() * 5) * 5) * 60000;
       var at = new Date(t), h = at.getHours(), m = at.getMinutes();
       m = m - m % 5;
-      out.push(pad(d, 11) + padLeft((h % 12 || 12) + ":" + (m < 10 ? "0" : "") + m + (h < 12 ? "A" : "P"), 5));
+      out.push(pad(d, CITY_LEN + 1) + padLeft((h % 12 || 12) + ":" + (m < 10 ? "0" : "") + m + (h < 12 ? "A" : "P"), BOARD_W - CITY_LEN - 1));
     }
     return out;
   }

@@ -9,7 +9,8 @@ test("normalizeSettings fills every field from defaults", () => {
 });
 
 test("normalizeSettings keeps valid values and drops invalid ones", () => {
-  const s = Lib.normalizeSettings({ face: "segment", rotateMinutes: 15, segColor: "cyan", units: "C", nightDim: 50, location: { name: "Kansas City", region: "Missouri", lat: 39.1, lon: -94.58 } });
+  const s = Lib.normalizeSettings({ face: "segment", rotateMinutes: 15, segColor: "cyan", units: "C", nightDim: 50,
+    location: { name: "Kansas City", region: "Missouri", lat: 39.1, lon: -94.58 } });
   assert.deepEqual(s, { face: "segment", rotateMinutes: 15, segColor: "cyan", units: "C", nightDim: 50,
     location: { name: "Kansas City", region: "Missouri", lat: 39.1, lon: -94.58 } });
   const bad = Lib.normalizeSettings({ face: "nope", rotateMinutes: 7, segColor: "pink", units: "K", nightDim: 45,
@@ -107,7 +108,14 @@ test("madeUpDepartures gives distinct destinations at later times that fit the b
   const seq = [0, .1, 0, .2, .3, .4, .5, .6];
   const lines = Lib.madeUpDepartures(new Date(2027, 0, 1, 14, 52), 3, () => seq[i++ % seq.length]);
   assert.deepEqual(lines, ["DENVER     3:00P", "PHOENIX    3:15P", "BOSTON     3:35P"]);
-  lines.forEach(l => assert.ok(l.length <= Lib.BOARD_W));
+  lines.forEach(l => assert.equal(l.length, Lib.BOARD_W));
+  const late = Lib.madeUpDepartures(new Date(2027, 0, 1, 11, 50), 1, () => 0);
+  assert.deepEqual(late, ["DENVER    12:00P"]);
+});
+
+test("madeUpDepartures returns when fewer distinct cities fit than lines asked", () => {
+  const lines = Lib.madeUpDepartures(new Date(2027, 0, 1, 9, 0), 4, Math.random, ["SAN FRANCISCO A", "SAN FRANCISCO B", "X", "Y"]);
+  assert.equal(lines.length, 3);
 });
 
 test("localFlights finds the nearest airport and plausible destinations", () => {

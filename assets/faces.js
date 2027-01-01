@@ -163,12 +163,14 @@ var Faces = (function () {
     });
   }
 
+  var SKY_EVENTS = { meteor: shootingStar, ufo: saucer, birds: flock };
+
   function makeFx(cv, cloudFrac, sunAlt) {
     var cx = cv.getContext("2d"), pts = [], kind = "", raf = 0, last = 0, events = [];
     cv.width = 1920; cv.height = 1080;
     function spawn(type) {
       if (events.some(function (e) { return e.type === type && type !== "meteor"; })) return;
-      events.push(type === "meteor" ? shootingStar() : type === "ufo" ? saucer() : flock());
+      if (SKY_EVENTS[type]) events.push(SKY_EVENTS[type]());
     }
     function chance(everyS, dtMs) { return Math.random() < dtMs / 1000 / everyS; }
     function runEvents(dt, dtMs, flash) {
@@ -687,10 +689,10 @@ var Faces = (function () {
           }, i * 45 + r * 120));
         });
       }
-      var lastKey = "", showingEgg = false, local = null;
+      var lastKey = "", frozen = false, local = null;
       function eggLines(name) {
         if (name === "numbers") return [["", 0], ["", 0], [" 4 8 15 16 23 42", 0], ["", 0], ["", 0]];
-        if (!local) local = set.location ? Lib.localFlights(AIRPORTS, set.location.lat, set.location.lon) : Lib.localFlights([], 0, 0);
+        if (!local) local = Lib.localFlights(set.location ? AIRPORTS : [], st.lat, st.lon);
         var head = (local.code ? local.code + " " : "") + "DEPARTURES";
         return [[head, head.length]].concat(Lib.madeUpDepartures(new Date(), 4, Math.random, local.cities).map(function (l) { return [l, 0]; }));
       }
@@ -702,7 +704,7 @@ var Faces = (function () {
       function pickEgg() { var r = Math.random(); return r < NUMBERS_CHANCE ? "numbers" : r < NUMBERS_CHANCE + DEPARTURES_CHANCE ? "departures" : ""; }
       var blank = [["", 0], ["", 0], ["", 0], ["", 0], ["", 0]];
       function render() {
-        if (showingEgg) return;
+        if (frozen) return;
         var d = new Date(), p = Lib.clockParts(d), w = wxInfo();
         var lines = [
           ["TIME " + p.h12 + ":" + p.mm + " " + p.ap, 4],
@@ -720,17 +722,17 @@ var Faces = (function () {
         driftScale: .25,
         exit: function () {
           var egg = pickEgg();
-          showingEgg = true;
+          frozen = true;
           if (!egg) { showAll(blank); return FLAP_MS + HOLD_MS; }
           showAll(eggLines(egg));
           timers.push(setTimeout(function () { showAll(blank); }, FLAP_MS + EGG_HOLD_MS));
           return 2 * FLAP_MS + EGG_HOLD_MS + HOLD_MS;
         },
-        enter: function () { showingEgg = false; lastKey = ""; render(); return FLAP_MS; },
+        enter: function () { frozen = false; lastKey = ""; render(); return FLAP_MS; },
         egg: function (name) {
-          showingEgg = true;
+          frozen = true;
           showAll(eggLines(name));
-          timers.push(setTimeout(function () { showingEgg = false; lastKey = ""; render(); }, FLAP_MS + EGG_HOLD_MS));
+          timers.push(setTimeout(function () { frozen = false; lastKey = ""; render(); }, FLAP_MS + EGG_HOLD_MS));
         },
         tick: render,
         wx: render,
