@@ -60,11 +60,11 @@ var Lib = (function () {
   function pad(text, n) { return (text + new Array(n + 1).join(" ")).slice(0, n); }
   function padLeft(text, n) { return (new Array(n + 1).join(" ") + text).slice(-n); }
 
-  var NEAR_KM = 300, FAR_KM = 3000, MAIN_AIRPORT_KM = 80, CITY_LEN = 9, MIN_CITIES = 4;
+  var NEAR_KM = 300, FAR_KM = 3000, MAIN_AIRPORT_KM = 80, CITY_LEN = 10, MIN_CITIES = 4;
 
   function boardCities(names) {
     var seen = {};
-    names.forEach(function (c) { seen[c.slice(0, CITY_LEN).trim()] = 1; });
+    names.forEach(function (c) { if (c.length <= CITY_LEN) seen[c] = 1; });
     return Object.keys(seen);
   }
 
@@ -95,7 +95,10 @@ var Lib = (function () {
     return { code: home[0], cities: list.length >= MIN_CITIES ? list : boardCities(DESTINATIONS) };
   }
 
-  /** Returns `n` invented departure lines after `date` to some of `cities`, such as "DENVER     5:40P", chosen by `rand` (0 to 1). */
+  /**
+   * Returns up to `n` invented departure lines after `date` to some of `cities`, such as "DENVER     17:40", chosen by `rand`
+   * (0 to 1). Cities longer than fits the board are skipped.
+   */
   function madeUpDepartures(date, n, rand, cities) {
     var out = [], used = {}, t = date.getTime();
     cities = boardCities(cities || DESTINATIONS);
@@ -107,7 +110,7 @@ var Lib = (function () {
       t += (10 + Math.floor(rand() * 5) * 5) * 60000;
       var at = new Date(t), h = at.getHours(), m = at.getMinutes();
       m = m - m % 5;
-      out.push(pad(d, CITY_LEN + 1) + padLeft((h % 12 || 12) + ":" + (m < 10 ? "0" : "") + m + (h < 12 ? "A" : "P"), BOARD_W - CITY_LEN - 1));
+      out.push(pad(d, CITY_LEN + 1) + padLeft(h + ":" + (m < 10 ? "0" : "") + m, BOARD_W - CITY_LEN - 1));
     }
     return out;
   }

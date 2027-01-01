@@ -107,15 +107,15 @@ test("madeUpDepartures gives distinct destinations at later times that fit the b
   let i = 0;
   const seq = [0, .1, 0, .2, .3, .4, .5, .6];
   const lines = Lib.madeUpDepartures(new Date(2027, 0, 1, 14, 52), 3, () => seq[i++ % seq.length]);
-  assert.deepEqual(lines, ["DENVER     3:00P", "PHOENIX    3:15P", "BOSTON     3:35P"]);
+  assert.deepEqual(lines, ["DENVER     15:00", "PHOENIX    15:15", "BOSTON     15:35"]);
   lines.forEach(l => assert.equal(l.length, Lib.BOARD_W));
   const late = Lib.madeUpDepartures(new Date(2027, 0, 1, 11, 50), 1, () => 0);
-  assert.deepEqual(late, ["DENVER    12:00P"]);
+  assert.deepEqual(late, ["DENVER     12:00"]);
 });
 
 test("madeUpDepartures returns when fewer distinct cities fit than lines asked", () => {
-  const lines = Lib.madeUpDepartures(new Date(2027, 0, 1, 9, 0), 4, Math.random, ["SAN FRANCISCO A", "SAN FRANCISCO B", "X", "Y"]);
-  assert.equal(lines.length, 3);
+  const lines = Lib.madeUpDepartures(new Date(2027, 0, 1, 9, 0), 4, Math.random, ["SAN FRANCISCO", "X", "Y"]);
+  assert.equal(lines.length, 2);
 });
 
 test("localFlights finds the nearest airport and plausible destinations", () => {
@@ -124,5 +124,6 @@ test("localFlights finds the nearest airport and plausible destinations", () => 
   assert.equal(kc.code, "MCI");
   assert.ok(kc.cities.includes("DENVER") && kc.cities.includes("CHICAGO"));
   assert.ok(!kc.cities.includes("KANSAS CITY") && !kc.cities.includes("TOKYO"));
+  assert.ok(kc.cities.every(c => c.length <= 10), "a city name would be cut");
   assert.equal(Lib.localFlights([], 0, 0).code, "");
 });

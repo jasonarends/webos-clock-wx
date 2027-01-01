@@ -92,7 +92,8 @@ var Faces = (function () {
       '" fill="#9aa3b5" fill-opacity=".10"/><path d="' + lit + '" fill="#e9ecf2"/></svg>';
   }
 
-  var METEOR_EVERY_S = 600, UFO_EVERY_S = 2 * 3600, BIRDS_EVERY_S = 15 * 60;
+  var METEOR_EVERY_S = 600, UFO_EVERY_S = 2 * 3600, BIRDS_EVERY_S = 45 * 60;
+  var UFO_HOVER = 180, UFO_FLASH = 18, UFO_LIGHT_STEP = 7.5, UFO_ACCEL = 60;
   var WET = { rain: 1, storm: 1, snow: 1, sleet: 1 };
 
   function shootingStar() {
@@ -102,11 +103,11 @@ var Faces = (function () {
 
   function saucer() {
     var dir = Math.random() < .5 ? -1 : 1;
-    return { type: "ufo", dir: dir, x: dir > 0 ? -120 : 2040, y: 160 + Math.random() * 220, t: 0, stopAt: 500 + Math.random() * 920, held: 0 };
+    return { type: "ufo", dir: dir, x: dir > 0 ? -120 : 2040, y: 160 + Math.random() * 220, t: 0, stopAt: 500 + Math.random() * 920, held: 0, leaving: 0, lit: 0 };
   }
 
   function flock() {
-    var dir = Math.random() < .5 ? -1 : 1, n = Math.random() < .35 ? 1 : 3 + Math.floor(Math.random() * 7), y = 120 + Math.random() * 300, birds = [];
+    var dir = Math.random() < .5 ? -1 : 1, n = Math.random() < .35 ? 1 : 3 + Math.floor(Math.random() * 7), y = 220 + Math.random() * 200, birds = [];
     for (var i = 0; i < n; i++) {
       var row = Math.ceil(i / 2), side = i % 2 ? 1 : -1;
       birds.push({ dx: -dir * row * (60 + Math.random() * 14), dy: side * row * (34 + Math.random() * 10), p: Math.random() * 6.28, z: .7 + Math.random() * .5 });
@@ -115,12 +116,13 @@ var Faces = (function () {
   }
 
   function drawMeteor(cx, m) {
-    var a = Math.sin(Math.PI * m.age / m.life), tx = m.x - m.vx * 7, ty = m.y - m.vy * 7;
+    var a = Math.sin(Math.PI * m.age / m.life), tx = m.x - m.vx * 18, ty = m.y - m.vy * 18;
     var g = cx.createLinearGradient(m.x, m.y, tx, ty);
     g.addColorStop(0, "rgba(255,255,255," + (.9 * a).toFixed(3) + ")");
     g.addColorStop(1, "rgba(255,255,255,0)");
-    cx.strokeStyle = g; cx.lineWidth = 2.2; cx.lineCap = "round";
+    cx.strokeStyle = g; cx.lineWidth = 3; cx.lineCap = "round";
     cx.beginPath(); cx.moveTo(m.x, m.y); cx.lineTo(tx, ty); cx.stroke();
+    glow(cx, m.x, m.y, 10, "255,255,255", .6 * a);
   }
 
   function glow(cx, x, y, r, color, a) {
@@ -131,11 +133,14 @@ var Faces = (function () {
   }
 
   function drawUfo(cx, u, kind, flash) {
-    var x = u.x, y = u.y + Math.sin(u.t * .05) * 6, fog = kind === "fog", wet = WET[kind], hull = fog ? 0 : kind === "storm" ? (flash ? .9 : 0) : wet ? .55 : kind === "cloud" ? .35 : kind === "partly" ? .6 : .85;
+    if (flash) u.lit = UFO_FLASH;
+    var x = u.x, y = u.y + Math.sin(u.t * .05) * 6, fog = kind === "fog", wet = WET[kind];
+    var hull = fog ? 0 : kind === "storm" ? .9 * u.lit / UFO_FLASH : wet ? .55 : kind === "cloud" ? .35 : kind === "partly" ? .6 : .85;
+    var step = Math.floor(u.t / UFO_LIGHT_STEP), beam = u.held > 0 ? Math.sin(Math.PI * u.held / UFO_HOVER) : 0;
     var lights = ["255,80,80", "255,220,120", "120,220,255", "160,255,160", "255,140,255", "255,255,255"];
-    if (u.held > 0) {
+    if (beam > 0) {
       var bm = cx.createLinearGradient(x, y, x, y + 420);
-      bm.addColorStop(0, "rgba(190,230,255," + (wet || fog ? .10 : .16) + ")"); bm.addColorStop(1, "rgba(190,230,255,0)");
+      bm.addColorStop(0, "rgba(190,230,255," + ((wet || fog ? .10 : .16) * beam).toFixed(3) + ")"); bm.addColorStop(1, "rgba(190,230,255,0)");
       cx.fillStyle = bm; cx.beginPath(); cx.moveTo(x - 22, y + 10); cx.lineTo(x + 22, y + 10); cx.lineTo(x + 110, y + 420); cx.lineTo(x - 110, y + 420); cx.closePath(); cx.fill();
     }
     if (hull) {
@@ -145,7 +150,7 @@ var Faces = (function () {
       cx.beginPath(); cx.ellipse(x, y, 70, 14, 0, 0, 6.28); cx.fill();
     }
     for (var i = 0; i < 6; i++) {
-      var on = kind === "storm" ? Math.random() < .7 : (Math.floor(u.t / 6) + i) % 3 !== 0;
+      var on = kind === "storm" ? (step * 7 + i * 13) % 10 < 7 : (step + i) % 3 !== 0;
       if (!on) continue;
       var lx = x - 50 + i * 20, r = fog ? 46 : wet || kind === "cloud" ? 18 : 9;
       glow(cx, lx, y + 3, r, lights[i], fog ? .28 : wet ? .45 : kind === "cloud" ? .5 : .9);
@@ -153,7 +158,7 @@ var Faces = (function () {
   }
 
   function drawBirds(cx, f) {
-    cx.strokeStyle = "rgba(20,20,28,.8)"; cx.lineWidth = 3; cx.lineCap = "round";
+    cx.strokeStyle = "rgba(200,208,225,.7)"; cx.lineWidth = 4; cx.lineCap = "round";
     f.birds.forEach(function (b) {
       var x = f.x + b.dx, y = f.y + b.dy, w = 16 * b.z, lift = Math.sin(b.p) * 10 * b.z;
       cx.beginPath();
@@ -186,9 +191,13 @@ var Faces = (function () {
         }
         if (e.type === "ufo") {
           e.t += dt;
+          if (e.lit > 0) e.lit = Math.max(e.lit - dt, 0);
           if (e.held > 0) e.held -= dt;
-          else if (e.stopAt !== null && (e.dir > 0 ? e.x >= e.stopAt : e.x <= e.stopAt)) { e.held = 90; e.stopAt = null; }
-          else e.x += e.dir * (e.stopAt === null ? 9 : 3) * dt;
+          else if (e.stopAt !== null && (e.dir > 0 ? e.x >= e.stopAt : e.x <= e.stopAt)) { e.held = UFO_HOVER; e.stopAt = null; }
+          else {
+            if (e.stopAt === null) e.leaving = Math.min(e.leaving + dt, UFO_ACCEL);
+            e.x += e.dir * (3 + 6 * e.leaving / UFO_ACCEL) * dt;
+          }
           drawUfo(cx, e, kind, flash);
           return e.x > -200 && e.x < 2120;
         }

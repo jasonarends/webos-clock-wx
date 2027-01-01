@@ -5,12 +5,14 @@ import sys
 import unicodedata
 
 KEPT_TYPES = {"large_airport": 1, "medium_airport": 0}
+SHORT_WORDS = {"FORT": "FT", "SAINT": "ST", "MOUNT": "MT"}
 
 
 def board_text(name):
     """Returns `name` as uppercase A-Z and spaces, so it fits the split-flap character set."""
     plain = unicodedata.normalize("NFKD", name).encode("ascii", "ignore").decode().upper()
-    return " ".join("".join(c if c.isalnum() else " " for c in plain).split())
+    words = "".join(c if c.isalnum() else " " for c in plain).split()
+    return " ".join(SHORT_WORDS.get(w, w) for w in words)
 
 
 def main(csv_path, out_path):
