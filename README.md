@@ -1,5 +1,7 @@
 # Clock & WX
 
+[![Available on Awesome webOS](https://img.shields.io/badge/Available_on-Awesome_webOS-fc60a8?style=flat-square&logo=awesomelists&logoColor=white)](https://tolgakurtuluss.github.io/awesome-webos/)
+
 Clock & WX is a clock and weather screensaver for rooted LG webOS TVs. It replaces LG's built-in screensaver, the one that appears after a few minutes of idle time. It doesn't replace Gallery or Always Ready.
 
 - 12 styles: Hairline, Ink, Roll, Dial, Split, Words, Rings, Segment, Horizon, Atmosphere, Board, and Almanac.
@@ -7,6 +9,8 @@ Clock & WX is a clock and weather screensaver for rooted LG webOS TVs. It replac
 - Horizon shows the real sun and moon position and the moon phase.
 - Atmosphere and Horizon skies follow the real sun altitude and grey out with cloud cover.
 - Faces drift slightly every minute to reduce burn-in.
+- Almanac notes equinoxes, solstices, full moons, and meteor shower peaks.
+- Most styles hide a few rare surprises. Watch long enough and you'll find them.
 
 ## Requirements
 
@@ -113,4 +117,5 @@ The TV talks only to Open-Meteo, for the forecast and city search. Requests incl
 The code is MIT licensed. See `LICENSE`.
 
 - Weather: [Open-Meteo](https://open-meteo.com/).
+- Airports: [OurAirports](https://ourairports.com/data/), public domain. The Board's occasional departures listing is invented: only the airport code and city names are real. Rebuild `assets/airports.js` with `python3 tools/airports.py airports.csv assets/airports.js`.
 - Fonts: Jost and Fraunces, under the SIL Open Font License 1.1. See `assets/fonts/Jost-OFL.txt` and `assets/fonts/Fraunces-OFL.txt`.

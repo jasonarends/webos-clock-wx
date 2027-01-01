@@ -15,7 +15,9 @@ html, body { margin: 0; width: 100%; height: 100%; background: #000; color: #e8e
 .hairline .time { font-weight: 140; font-size: 230px; line-height: 1; letter-spacing: -2px; }
 .hairline .time .ap { font-size: 56px; letter-spacing: 2px; vertical-align: 128px; margin-left: 14px; font-weight: 300; }
 .hairline .ch { display: inline-block; }
-.hairline .in { animation: focus 1.6s cubic-bezier(.2,.7,.2,1) backwards; }
+.hairline .in { animation: focus 2s cubic-bezier(.2,.7,.2,1) backwards; }
+#bg .ghost { position: absolute; transform: translate(-50%, -50%); font-weight: 140; font-size: 200px; line-height: 1; opacity: 0; animation: ghost 6s ease-in-out forwards; }
+@keyframes ghost { 0% { opacity: 0; filter: blur(26px); } 45% { opacity: .4; filter: blur(5px); } 100% { opacity: 0; filter: blur(30px); } }
 @keyframes focus { from { filter: blur(26px); opacity: 0; transform: scale(1.06); } to { filter: blur(0); opacity: 1; transform: none; } }
 .hairline .wx { margin-top: 26px; font-size: 34px; font-weight: 300; opacity: .8; display: flex; gap: 20px; align-items: center; justify-content: center; }
 .hairline .wx .icon { width: 46px; height: 46px; }
@@ -27,6 +29,9 @@ html, body { margin: 0; width: 100%; height: 100%; background: #000; color: #e8e
 .ink .draw path { stroke-dasharray: 1; stroke-dashoffset: 1; animation: ink 1.4s cubic-bezier(.5,0,.3,1) forwards; }
 @keyframes ink { to { stroke-dashoffset: 0; } }
 .ink .erase path { stroke-dasharray: 1; animation: inkerase .9s cubic-bezier(.5,0,.3,1) forwards; }
+.ink .drip path { stroke-width: 5; stroke-dasharray: 1; stroke-dashoffset: 1; animation: ink var(--run-ms) cubic-bezier(.6,0,.4,1) forwards; }
+.ink .drip circle { fill: #c2c2c2; animation: bead var(--run-ms) cubic-bezier(.6,0,.4,1) forwards; }
+@keyframes bead { from { transform: translateY(0) scale(.5); } to { transform: translateY(var(--run)) scale(1); } }
 @keyframes inkerase { from { stroke-dashoffset: 0; } to { stroke-dashoffset: -1; } }
 .ink .side { font-size: 30px; font-weight: 500; line-height: 1.5; opacity: .85; }
 .ink .side .big { font-size: 64px; font-weight: 300; }
@@ -66,6 +71,8 @@ html, body { margin: 0; width: 100%; height: 100%; background: #000; color: #e8e
 @keyframes wordin { from { opacity: 0; filter: blur(10px); transform: translateY(18px); } to { opacity: 1; filter: none; transform: none; } }
 .words .sub { margin-top: 34px; font-family: Jost; font-size: 32px; font-weight: 300; opacity: .75; display: flex; align-items: center; gap: 14px; }
 .words .sub .icon { width: 40px; height: 40px; }
+.words .sub .wxs { display: flex; align-items: center; gap: 14px; }
+.words .sub .clock:empty { display: none; }
 
 .rings { position: relative; width: 640px; height: 640px; }
 .rings > svg { position: absolute; inset: 0; overflow: visible; }
@@ -78,6 +85,11 @@ html, body { margin: 0; width: 100%; height: 100%; background: #000; color: #e8e
 .rings .end { font-size: 22px; letter-spacing: 3px; opacity: .55; }
 .rings .now { font-size: 40px; font-weight: 400; }
 .rings #mk { transition: transform 1.5s cubic-bezier(.3,.7,.3,1); }
+.rings .shine { fill: none; stroke: #fff; stroke-width: 10; stroke-linecap: round; stroke-dasharray: .06 1.1; stroke-dashoffset: .06; opacity: 0; }
+.rings .shine.go { animation: shine ease-in-out; }
+@keyframes shine { 0% { stroke-dashoffset: .06; opacity: 0; } 15%, 85% { opacity: .85; } 100% { stroke-dashoffset: -1; opacity: 0; } }
+.rings #mk.glow { animation: mkglow 3s ease-in-out; }
+@keyframes mkglow { 0%, 100% { filter: none; } 40% { filter: drop-shadow(0 0 10px var(--glow)) drop-shadow(0 0 28px var(--glow)); } }
 
 .horizon-bg { position: absolute; inset: 0; }
 .horizon-bg .sky { position: absolute; inset: 0; transition: background 60s linear, filter 20s linear; }
@@ -120,6 +132,7 @@ html, body { margin: 0; width: 100%; height: 100%; background: #000; color: #e8e
 .almanac .t small { font-size: 52px; font-weight: 300; margin-left: 14px; letter-spacing: 3px; }
 .almanac .d { font-family: Fraunces; font-style: italic; font-size: 54px; font-weight: 300; text-align: right; line-height: 1.2; }
 .almanac .d .sun { font-family: Jost; font-style: normal; font-size: 26px; letter-spacing: 3px; opacity: .6; margin-top: 10px; }
+.almanac .d .note { font-family: Jost; font-style: normal; font-size: 30px; letter-spacing: 1px; margin-top: 14px; color: #ffd9a0; opacity: .85; }
 .almanac .rule { height: 1px; background: rgba(255,255,255,.18); margin: 46px 0 34px; }
 .almanac .days { display: flex; justify-content: space-between; }
 .almanac .day { width: 270px; }
