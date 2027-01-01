@@ -23,7 +23,7 @@ var Faces = (function () {
   var GHOSTS = ["?", "&", "%", "∞", "§", "★", "♪", "👻", "🐈", "🌙", "🦉", "👁", "🍀", "🔑", "🎈", "☕", "🪐", "🌵", "🐙"];
   var DRIP_CHANCE = 1 / 15, DRIP_RUN_MS = 2600, DRIP_HOLD_MS = 1500, DRIP_DRY_MS = 4000;
   var JACKPOT_CHANCE = 1 / 40, JACKPOT_MS = 1800, JACKPOT_STAGGER_MS = 500, JACKPOT_HOLD_MS = 2500;
-  var STUCK_CHANCE = 1 / 20, STUCK_MS = 4000, STUCK_TWITCH_MS = 350, CATCHUP_MS = 700;
+  var SPIN_CHANCE = 1 / 20, SPIN_MS = 10000;
   var SWEEP_CHANCE = 1 / 45, SWEEP_LEG_MS = 2200, SHINE_MS = 2600;
   var FLAP_MS = 1900, EGG_HOLD_MS = 9000, DEPARTURES_CHANCE = 1 / 8, NUMBERS_CHANCE = 1 / 300;
   var INK_ERASE_MS = 900, INK_DRAW_MS = 1400, INK_SPREAD_MS = 800, ROLL_MS = 1800, ROLL_SPREAD_MS = 800;
@@ -529,33 +529,31 @@ var Faces = (function () {
         var a = i * Math.PI / 6, r = i % 3 === 0 ? 7 : 4;
         dots += '<circle cx="' + (260 + 225 * Math.sin(a)) + '" cy="' + (260 - 225 * Math.cos(a)) + '" r="' + r + '" fill="#ddd"/>';
       }
-      var f = el('<div class="dial"><svg class="clock" viewBox="0 0 520 520">' + dots +
+      var f = el('<div class="dial"><svg class="clock" viewBox="0 0 520 520"><g id="body">' + dots +
         '<line id="hh" x1="260" y1="260" x2="260" y2="150" stroke="#f4f4f4" stroke-width="12" stroke-linecap="round"/>' +
-        '<line id="mh" x1="260" y1="260" x2="260" y2="70" stroke="#f4f4f4" stroke-width="7" stroke-linecap="round"/>' +
+        '<line id="mh" x1="260" y1="260" x2="260" y2="70" stroke="#f4f4f4" stroke-width="7" stroke-linecap="round"/></g>' +
         '<line id="sh" x1="260" y1="292" x2="260" y2="52" stroke="#ff6a3d" stroke-width="3" stroke-linecap="round"/>' +
         '<circle cx="260" cy="260" r="9" fill="#ff6a3d"/></svg><div class="wx"></div></div>');
-      var hh = f.querySelector("#hh"), mh = f.querySelector("#mh"), sh = f.querySelector("#sh"), raf = 0, stuck = null;
-      function secondAngle(d, s) {
-        if (!stuck) return s * 6;
-        var elapsed = d - stuck.at, real = s * 6;
-        if (real < stuck.angle - 180) real += 360;
-        if (elapsed < STUCK_MS) return stuck.angle + (Math.floor(elapsed / STUCK_TWITCH_MS) % 2 ? 6 : 0);
-        if (elapsed < STUCK_MS + CATCHUP_MS) { var k = (elapsed - STUCK_MS) / CATCHUP_MS; return stuck.angle + (real - stuck.angle) * k * k * (3 - 2 * k); }
-        stuck = null;
-        return s * 6;
+      var hh = f.querySelector("#hh"), mh = f.querySelector("#mh"), sh = f.querySelector("#sh"), body = f.querySelector("#body"), raf = 0, spun = null;
+      function bodyAngle(d) {
+        if (!spun) return 0;
+        var k = (d - spun) / SPIN_MS;
+        if (k >= 1) { spun = null; return 0; }
+        return 360 * k * k * (3 - 2 * k);
       }
       function frame() {
         var d = new Date(), s = d.getSeconds() + d.getMilliseconds() / 1000, m = d.getMinutes() + s / 60, h = (d.getHours() % 12) + m / 60;
+        body.setAttribute("transform", "rotate(" + bodyAngle(d) + " 260 260)");
         hh.setAttribute("transform", "rotate(" + (h * 30) + " 260 260)");
         mh.setAttribute("transform", "rotate(" + (m * 6) + " 260 260)");
-        sh.setAttribute("transform", "rotate(" + secondAngle(d, s) + " 260 260)");
+        sh.setAttribute("transform", "rotate(" + (s * 6) + " 260 260)");
         raf = requestAnimationFrame(frame);
       }
-      function stick() { if (!stuck) stuck = { at: new Date(), angle: Math.floor(new Date().getSeconds()) * 6 }; }
+      function spin() { if (!spun) spun = new Date(); }
       frame();
       return {
-        egg: stick,
-        tick: function (p) { rarely(p, 15, STUCK_CHANCE, stick); },
+        egg: spin,
+        tick: function (p) { rarely(p, 15, SPIN_CHANCE, spin); },
         wx: function () {
           var w = wxInfo();
           f.querySelector(".wx").innerHTML = icon(w.kind) + '<span class="wx-cond">' + w.cond + '</span><span>' + w.t + '°' + unit + '</span>';
