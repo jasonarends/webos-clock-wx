@@ -19,6 +19,7 @@ var Faces = (function () {
   }
   var FADE_MS = 3000, FADE_HOLD_MS = 1000, PIECE_MS = 700, SPREAD_MS = 1400, HOLD_MS = 300;
   var BLINK_MS = 45, FLICKER_MS = 250, FAIL_SPREAD_MS = 1200, FLICKER_EVERY_MS = [20000, 60000], FLICKER_SHARE = .8;
+  var FLAP_MS = 1900, EGG_HOLD_MS = 9000, DEPARTURES_CHANCE = 1 / 8, NUMBERS_CHANCE = 1 / 300;
   var INK_ERASE_MS = 900, INK_DRAW_MS = 1400, INK_SPREAD_MS = 800, ROLL_MS = 1800, ROLL_SPREAD_MS = 800;
 
   function stagger(ms) { return Math.round(Math.random() * ms); }
@@ -91,9 +92,110 @@ var Faces = (function () {
       '" fill="#9aa3b5" fill-opacity=".10"/><path d="' + lit + '" fill="#e9ecf2"/></svg>';
   }
 
-  function makeFx(cv, cloudFrac) {
-    var cx = cv.getContext("2d"), pts = [], kind = "", raf = 0, last = 0;
+  var METEOR_EVERY_S = 600, UFO_EVERY_S = 2 * 3600, BIRDS_EVERY_S = 15 * 60;
+  var WET = { rain: 1, storm: 1, snow: 1, sleet: 1 };
+
+  function shootingStar() {
+    var dir = Math.random() < .5 ? -1 : 1, v = 9 + Math.random() * 6;
+    return { type: "meteor", x: 300 + Math.random() * 1320, y: 40 + Math.random() * 300, vx: dir * v * .8, vy: v * .45, age: 0, life: 50 + Math.random() * 20 };
+  }
+
+  function saucer() {
+    var dir = Math.random() < .5 ? -1 : 1;
+    return { type: "ufo", dir: dir, x: dir > 0 ? -120 : 2040, y: 160 + Math.random() * 220, t: 0, stopAt: 500 + Math.random() * 920, held: 0 };
+  }
+
+  function flock() {
+    var dir = Math.random() < .5 ? -1 : 1, n = Math.random() < .35 ? 1 : 3 + Math.floor(Math.random() * 7), y = 120 + Math.random() * 300, birds = [];
+    for (var i = 0; i < n; i++) {
+      var row = Math.ceil(i / 2), side = i % 2 ? 1 : -1;
+      birds.push({ dx: -dir * row * (60 + Math.random() * 14), dy: side * row * (34 + Math.random() * 10), p: Math.random() * 6.28, z: .7 + Math.random() * .5 });
+    }
+    return { type: "birds", dir: dir, x: dir > 0 ? -80 : 2000, y: y, v: 2.2 + Math.random(), birds: birds };
+  }
+
+  function drawMeteor(cx, m) {
+    var a = Math.sin(Math.PI * m.age / m.life), tx = m.x - m.vx * 7, ty = m.y - m.vy * 7;
+    var g = cx.createLinearGradient(m.x, m.y, tx, ty);
+    g.addColorStop(0, "rgba(255,255,255," + (.9 * a).toFixed(3) + ")");
+    g.addColorStop(1, "rgba(255,255,255,0)");
+    cx.strokeStyle = g; cx.lineWidth = 2.2; cx.lineCap = "round";
+    cx.beginPath(); cx.moveTo(m.x, m.y); cx.lineTo(tx, ty); cx.stroke();
+  }
+
+  function glow(cx, x, y, r, color, a) {
+    var g = cx.createRadialGradient(x, y, 0, x, y, r);
+    g.addColorStop(0, "rgba(" + color + "," + a.toFixed(3) + ")");
+    g.addColorStop(1, "rgba(" + color + ",0)");
+    cx.fillStyle = g; cx.fillRect(x - r, y - r, 2 * r, 2 * r);
+  }
+
+  function drawUfo(cx, u, kind, flash) {
+    var x = u.x, y = u.y + Math.sin(u.t * .05) * 6, fog = kind === "fog", wet = WET[kind], hull = fog ? 0 : kind === "storm" ? (flash ? .9 : 0) : wet ? .55 : kind === "cloud" ? .35 : kind === "partly" ? .6 : .85;
+    var lights = ["255,80,80", "255,220,120", "120,220,255", "160,255,160", "255,140,255", "255,255,255"];
+    if (u.held > 0) {
+      var bm = cx.createLinearGradient(x, y, x, y + 420);
+      bm.addColorStop(0, "rgba(190,230,255," + (wet || fog ? .10 : .16) + ")"); bm.addColorStop(1, "rgba(190,230,255,0)");
+      cx.fillStyle = bm; cx.beginPath(); cx.moveTo(x - 22, y + 10); cx.lineTo(x + 22, y + 10); cx.lineTo(x + 110, y + 420); cx.lineTo(x - 110, y + 420); cx.closePath(); cx.fill();
+    }
+    if (hull) {
+      cx.fillStyle = "rgba(150,165,185," + (hull * .8).toFixed(3) + ")";
+      cx.beginPath(); cx.ellipse(x, y - 10, 24, 16, 0, Math.PI, 0); cx.fill();
+      cx.fillStyle = "rgba(55,60,72," + hull.toFixed(3) + ")";
+      cx.beginPath(); cx.ellipse(x, y, 70, 14, 0, 0, 6.28); cx.fill();
+    }
+    for (var i = 0; i < 6; i++) {
+      var on = kind === "storm" ? Math.random() < .7 : (Math.floor(u.t / 6) + i) % 3 !== 0;
+      if (!on) continue;
+      var lx = x - 50 + i * 20, r = fog ? 46 : wet || kind === "cloud" ? 18 : 9;
+      glow(cx, lx, y + 3, r, lights[i], fog ? .28 : wet ? .45 : kind === "cloud" ? .5 : .9);
+    }
+  }
+
+  function drawBirds(cx, f) {
+    cx.strokeStyle = "rgba(20,20,28,.8)"; cx.lineWidth = 3; cx.lineCap = "round";
+    f.birds.forEach(function (b) {
+      var x = f.x + b.dx, y = f.y + b.dy, w = 16 * b.z, lift = Math.sin(b.p) * 10 * b.z;
+      cx.beginPath();
+      cx.moveTo(x - w, y - lift); cx.quadraticCurveTo(x - w * .4, y - 6 * b.z, x, y);
+      cx.quadraticCurveTo(x + w * .4, y - 6 * b.z, x + w, y - lift);
+      cx.stroke();
+    });
+  }
+
+  function makeFx(cv, cloudFrac, sunAlt) {
+    var cx = cv.getContext("2d"), pts = [], kind = "", raf = 0, last = 0, events = [];
     cv.width = 1920; cv.height = 1080;
+    function spawn(type) {
+      if (events.some(function (e) { return e.type === type && type !== "meteor"; })) return;
+      events.push(type === "meteor" ? shootingStar() : type === "ufo" ? saucer() : flock());
+    }
+    function chance(everyS, dtMs) { return Math.random() < dtMs / 1000 / everyS; }
+    function runEvents(dt, dtMs, flash) {
+      var alt = sunAlt();
+      if (kind === "night" && chance(METEOR_EVERY_S, dtMs)) spawn("meteor");
+      if (alt < -6 && chance(UFO_EVERY_S, dtMs)) spawn("ufo");
+      if (alt > 2 && !WET[kind] && kind !== "fog" && chance(BIRDS_EVERY_S, dtMs)) spawn("birds");
+      events = events.filter(function (e) {
+        if (e.type === "meteor") {
+          e.x += e.vx * dt; e.y += e.vy * dt; e.age += dt;
+          drawMeteor(cx, e);
+          return e.age < e.life;
+        }
+        if (e.type === "ufo") {
+          e.t += dt;
+          if (e.held > 0) e.held -= dt;
+          else if (e.stopAt !== null && (e.dir > 0 ? e.x >= e.stopAt : e.x <= e.stopAt)) { e.held = 90; e.stopAt = null; }
+          else e.x += e.dir * (e.stopAt === null ? 9 : 3) * dt;
+          drawUfo(cx, e, kind, flash);
+          return e.x > -200 && e.x < 2120;
+        }
+        e.x += e.dir * e.v * dt;
+        e.birds.forEach(function (b) { b.p += .35 * dt; });
+        drawBirds(cx, e);
+        return e.x > -400 && e.x < 2320;
+      });
+    }
     function seed(k) {
       kind = k; pts = [];
       var n = k === "rain" || k === "storm" ? 160 : k === "snow" || k === "sleet" ? 140 : k === "night" ? 220 : k === "fog" ? 7 : k === "clear" ? 0 : 9;
@@ -102,9 +204,10 @@ var Faces = (function () {
     function frame(ts) {
       raf = requestAnimationFrame(frame);
       if (ts - last < 33) return;
-      var dt = Math.min(ts - last, 100) / 16.7, i, q;
+      var dtMs = Math.min(ts - last, 100), dt = dtMs / 16.7, i, q, flash = kind === "storm" && Math.random() < .004;
       last = ts;
       cx.clearRect(0, 0, 1920, 1080);
+      runEvents(dt, dtMs, flash);
       if (kind === "rain" || kind === "storm") {
         cx.strokeStyle = "rgba(160,190,230,.28)"; cx.lineWidth = 1.5; cx.beginPath();
         for (i = 0; i < pts.length; i++) {
@@ -113,7 +216,7 @@ var Faces = (function () {
           cx.moveTo(q.x, q.y); cx.lineTo(q.x - 6 * q.z, q.y + 26 * q.z);
         }
         cx.stroke();
-        if (kind === "storm" && Math.random() < .004) { cx.fillStyle = "rgba(200,210,255,.10)"; cx.fillRect(0, 0, 1920, 1080); }
+        if (flash) { cx.fillStyle = "rgba(200,210,255,.10)"; cx.fillRect(0, 0, 1920, 1080); }
       } else if (kind === "snow" || kind === "sleet") {
         cx.fillStyle = "rgba(235,240,255,.55)";
         for (i = 0; i < pts.length; i++) {
@@ -140,7 +243,7 @@ var Faces = (function () {
       }
     }
     raf = requestAnimationFrame(frame);
-    return { seed: seed, kind: function () { return kind; }, stop: function () { cancelAnimationFrame(raf); } };
+    return { seed: seed, spawn: spawn, kind: function () { return kind; }, stop: function () { cancelAnimationFrame(raf); } };
   }
 
   /**
@@ -166,6 +269,7 @@ var Faces = (function () {
       var c = Lib.condition(wx.code, wx.isDay);
       return { t: Math.round(wx.temp), cond: c.label, kind: c.kind, hi: Math.round(wx.hi), lo: Math.round(wx.lo) };
     }
+    function sunAlt() { return Astro.sun(new Date(), st.lat, st.lon).alt; }
     function cloudFrac() { return st.wx && st.wx.cloud !== undefined ? st.wx.cloud / 100 : .5; }
     function paintSky(skyEl, bottomPct, bright) {
       var c = Lib.skyColors(Astro.sun(new Date(), st.lat, st.lon).alt), cl = cloudFrac();
@@ -497,7 +601,7 @@ var Faces = (function () {
 
     faces.horizon = function () {
       var b = bg('<div class="horizon-bg"><div class="sky"></div><div class="orb sun"></div><div class="orb moon"></div><canvas class="fx"></canvas><div class="ground"></div><div class="line"></div></div>');
-      var sky = b.querySelector(".sky"), sunEl = b.querySelector(".sun"), moonEl = b.querySelector(".moon"), fx = makeFx(b.querySelector("canvas"), cloudFrac);
+      var sky = b.querySelector(".sky"), sunEl = b.querySelector(".sun"), moonEl = b.querySelector(".moon"), fx = makeFx(b.querySelector("canvas"), cloudFrac, sunAlt);
       var f = el('<div class="horizon"><div><div class="t"></div><div class="d"></div></div><div class="wx"></div></div>');
       var mInfo = null;
       function place() {
@@ -517,6 +621,7 @@ var Faces = (function () {
       var face = {
         driftScale: .12,
         anchorY: 86,
+        egg: fx.spawn,
         tick: function (p) {
           f.querySelector(".t").innerHTML = p.h12 + ":" + p.mm + "<small>" + p.ap + "</small>";
           f.querySelector(".d").textContent = dateStr(new Date());
@@ -535,7 +640,7 @@ var Faces = (function () {
     };
 
     faces.atmos = function () {
-      var b = bg('<div class="atmos-sky"></div><canvas></canvas>'), sky = b.querySelector(".atmos-sky"), fx = makeFx(b.querySelector("canvas"), cloudFrac);
+      var b = bg('<div class="atmos-sky"></div><canvas></canvas>'), sky = b.querySelector(".atmos-sky"), fx = makeFx(b.querySelector("canvas"), cloudFrac, sunAlt);
       var fade = fadeMove();
       var f = el('<div class="atmos"><div class="t"></div><div class="wx"></div></div>');
       paintSky(sky, 100, .75);
@@ -543,6 +648,7 @@ var Faces = (function () {
         driftScale: .6,
         exit: fade.exit,
         enter: fade.enter,
+        egg: fx.spawn,
         tick: function (p) {
           f.querySelector(".t").textContent = p.h12 + ":" + p.mm;
           if (p.s === 0) paintSky(sky, 100, .75);
@@ -558,7 +664,7 @@ var Faces = (function () {
       };
     };
 
-    var BOARD_W = 16, FLAPS = " ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789:°-·";
+    var BOARD_W = Lib.BOARD_W, FLAPS = " ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789:°-·";
     faces.board = function () {
       var f = el('<div class="board"></div>').firstChild, rows = [], timers = [];
       for (var r = 0; r < 5; r++) {
@@ -581,8 +687,22 @@ var Faces = (function () {
           }, i * 45 + r * 120));
         });
       }
-      var lastKey = "";
+      var lastKey = "", showingEgg = false, local = null;
+      function eggLines(name) {
+        if (name === "numbers") return [["", 0], ["", 0], [" 4 8 15 16 23 42", 0], ["", 0], ["", 0]];
+        if (!local) local = set.location ? Lib.localFlights(AIRPORTS, set.location.lat, set.location.lon) : Lib.localFlights([], 0, 0);
+        var head = (local.code ? local.code + " " : "") + "DEPARTURES";
+        return [[head, head.length]].concat(Lib.madeUpDepartures(new Date(), 4, Math.random, local.cities).map(function (l) { return [l, 0]; }));
+      }
+      function showAll(lines) {
+        timers.forEach(clearTimeout);
+        timers = [];
+        lines.forEach(function (l, i) { setRow(i, l[0], l[1]); });
+      }
+      function pickEgg() { var r = Math.random(); return r < NUMBERS_CHANCE ? "numbers" : r < NUMBERS_CHANCE + DEPARTURES_CHANCE ? "departures" : ""; }
+      var blank = [["", 0], ["", 0], ["", 0], ["", 0], ["", 0]];
       function render() {
+        if (showingEgg) return;
         var d = new Date(), p = Lib.clockParts(d), w = wxInfo();
         var lines = [
           ["TIME " + p.h12 + ":" + p.mm + " " + p.ap, 4],
@@ -594,11 +714,28 @@ var Faces = (function () {
         var key = JSON.stringify(lines);
         if (key === lastKey) return;
         lastKey = key;
-        timers.forEach(clearTimeout);
-        timers = [];
-        lines.forEach(function (l, i) { setRow(i, l[0], l[1]); });
+        showAll(lines);
       }
-      return { driftScale: .25, tick: render, wx: render, stop: function () { timers.forEach(clearTimeout); } };
+      return {
+        driftScale: .25,
+        exit: function () {
+          var egg = pickEgg();
+          showingEgg = true;
+          if (!egg) { showAll(blank); return FLAP_MS + HOLD_MS; }
+          showAll(eggLines(egg));
+          timers.push(setTimeout(function () { showAll(blank); }, FLAP_MS + EGG_HOLD_MS));
+          return 2 * FLAP_MS + EGG_HOLD_MS + HOLD_MS;
+        },
+        enter: function () { showingEgg = false; lastKey = ""; render(); return FLAP_MS; },
+        egg: function (name) {
+          showingEgg = true;
+          showAll(eggLines(name));
+          timers.push(setTimeout(function () { showingEgg = false; lastKey = ""; render(); }, FLAP_MS + EGG_HOLD_MS));
+        },
+        tick: render,
+        wx: render,
+        stop: function () { timers.forEach(clearTimeout); }
+      };
     };
 
     faces.almanac = function () {

@@ -53,6 +53,60 @@ var Lib = (function () {
     return settings.nightDim / 100 * Math.min(Math.max(sunAlt / DUSK_ALT, 0), 1);
   }
 
+  var BOARD_W = 16;
+  var DESTINATIONS = ["DENVER", "CHICAGO", "DALLAS", "ATLANTA", "PHOENIX", "ST LOUIS", "OMAHA", "SEATTLE", "BOSTON", "ORLANDO",
+    "NASHVILLE", "LAS VEGAS", "HOUSTON", "TULSA", "AUSTIN", "SAN DIEGO", "DETROIT", "NEW YORK", "SALT LAKE", "WICHITA"];
+
+  function pad(text, n) { return (text + new Array(n + 1).join(" ")).slice(0, n); }
+  function padLeft(text, n) { return (new Array(n + 1).join(" ") + text).slice(-n); }
+
+  var NEAR_KM = 300, FAR_KM = 3000, MAIN_AIRPORT_KM = 80, CITY_LEN = 10;
+
+  function km(lat1, lon1, lat2, lon2) {
+    var r = Math.PI / 180, a = Math.sin((lat2 - lat1) * r / 2), b = Math.sin((lon2 - lon1) * r / 2);
+    return 12742 * Math.asin(Math.sqrt(a * a + Math.cos(lat1 * r) * Math.cos(lat2 * r) * b * b));
+  }
+
+  /**
+   * Returns the main airport near a place (the nearest large one within 80 km, else the nearest with scheduled service), and the cities of large airports a plausible flight
+   * away from it, as {code, cities}; or the generic destination list with no code when `airports` is empty.
+   *
+   * @param {Array} airports Rows of [IATA code, lat, lon, city, 1 if large else 0].
+   */
+  function localFlights(airports, lat, lon) {
+    if (!airports || !airports.length) return { code: "", cities: DESTINATIONS };
+    function nearest(list) {
+      var pick = null, best = Infinity;
+      list.forEach(function (a) { var d = km(lat, lon, a[1], a[2]); if (d < best) { best = d; pick = a; } });
+      return { a: pick, d: best };
+    }
+    var big = nearest(airports.filter(function (a) { return a[4]; }));
+    var home = big.a && big.d < MAIN_AIRPORT_KM ? big.a : nearest(airports).a;
+    var cities = {};
+    airports.forEach(function (a) {
+      var d = km(home[1], home[2], a[1], a[2]);
+      if (a[4] && d > NEAR_KM && d < FAR_KM && a[3] !== home[3]) cities[a[3]] = 1;
+    });
+    var list = Object.keys(cities);
+    return { code: home[0], cities: list.length >= 4 ? list : DESTINATIONS };
+  }
+
+  /** Returns `n` invented departure lines after `date` to some of `cities`, such as "DENVER     5:40P", chosen by `rand` (0 to 1). */
+  function madeUpDepartures(date, n, rand, cities) {
+    var out = [], used = {}, t = date.getTime();
+    cities = cities || DESTINATIONS;
+    while (out.length < n) {
+      var d = cities[Math.floor(rand() * cities.length)].slice(0, CITY_LEN).trim();
+      if (used[d]) continue;
+      used[d] = 1;
+      t += (10 + Math.floor(rand() * 5) * 5) * 60000;
+      var at = new Date(t), h = at.getHours(), m = at.getMinutes();
+      m = m - m % 5;
+      out.push(pad(d, 11) + padLeft((h % 12 || 12) + ":" + (m < 10 ? "0" : "") + m + (h < 12 ? "A" : "P"), 5));
+    }
+    return out;
+  }
+
   /** Returns the face shown at `date`: the chosen face, or with rotation on, the one whose turn it is. */
   function faceAt(settings, date) {
     var list = ids(FACES), start = list.indexOf(settings.face);
@@ -169,7 +223,7 @@ var Lib = (function () {
 
   return {
     FACES: FACES, SEG_COLORS: SEG_COLORS, ROTATE_MINUTES: ROTATE_MINUTES, NIGHT_DIMS: NIGHT_DIMS, DEFAULTS: DEFAULTS,
-    normalizeSettings: normalizeSettings, nightShade: nightShade, faceAt: faceAt, forecastUrl: forecastUrl, geocodeUrl: geocodeUrl,
+    normalizeSettings: normalizeSettings, nightShade: nightShade, madeUpDepartures: madeUpDepartures, localFlights: localFlights, BOARD_W: BOARD_W, faceAt: faceAt, forecastUrl: forecastUrl, geocodeUrl: geocodeUrl,
     parseForecast: parseForecast, condition: condition, clockParts: clockParts, phrase: phrase, LEADS: LEADS, phaseName: phaseName,
     mix: mix, skyColors: skyColors, skyPos: skyPos
   };

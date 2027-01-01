@@ -113,4 +113,5 @@ The TV talks only to Open-Meteo, for the forecast and city search. Requests incl
 The code is MIT licensed. See `LICENSE`.
 
 - Weather: [Open-Meteo](https://open-meteo.com/).
+- Airports: [OurAirports](https://ourairports.com/data/), public domain. Rebuild `assets/airports.js` with `python3 tools/airports.py airports.csv assets/airports.js`.
 - Fonts: Jost and Fraunces, under the SIL Open Font License 1.1. See `assets/fonts/Jost-OFL.txt` and `assets/fonts/Fraunces-OFL.txt`.

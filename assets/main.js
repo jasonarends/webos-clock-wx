@@ -143,6 +143,7 @@
     if (l && !(loadCachedForecast() && preview)) fetchWx();
     instantly(nightEl, shade);
     show(wanted());
+    if (preview && params.get("egg")) setTimeout(function () { if (cur.egg) cur.egg(params.get("egg")); }, 1500);
     setInterval(shade, 60000);
     setInterval(function () {
       if (wanted() !== curName) show(wanted());
