@@ -18,15 +18,21 @@ var Faces = (function () {
     return '<span class="icon"' + (style ? ' style="' + style + '"' : '') + '><svg viewBox="0 0 40 40">' + (ICONS[kind] || ICONS.cloud) + '</svg></span>';
   }
   var FADE_MS = 3000, FADE_HOLD_MS = 1000, PIECE_MS = 700, SPREAD_MS = 1400, HOLD_MS = 300;
-  var BLINK_MS = 45, FLICKER_MS = 250, FAIL_SPREAD_MS = 1200, FLICKER_EVERY_MS = [20000, 60000], FLICKER_SHARE = .8;
+  var OFF_MS = 30, ON_MS = 50, FLICKER_MS = 160, FAIL_SPREAD_MS = 1200, FLICKER_EVERY_MS = [20000, 60000], FLICKER_SHARE = .8, FAILING_SHARE = 1 / 3;
+  var HAIRLINE_PIECE_MS = 2000, GHOST_CHANCE = 1 / 20, GHOST_MS = 6000, GHOST_TRIES = 20;
+  var GHOSTS = ["?", "&", "%", "∞", "§", "☾", "★", "♪", "👻", "🐈", "🌙", "🦉", "👁", "🍀", "🔑", "🎈", "☕", "🪐", "🌵", "🐙"];
+  var DRIP_CHANCE = 1 / 15, DRIP_RUN_MS = 2600, DRIP_HOLD_MS = 1500, DRIP_DRY_MS = 4000;
+  var JACKPOT_CHANCE = 1 / 40, JACKPOT_MS = 1800, JACKPOT_STAGGER_MS = 500, JACKPOT_HOLD_MS = 2500;
+  var STUCK_CHANCE = 1 / 20, STUCK_MS = 4000, STUCK_TWITCH_MS = 350, CATCHUP_MS = 700;
+  var SWEEP_CHANCE = 1 / 45, SWEEP_LEG_MS = 2200, SHINE_MS = 2600;
   var FLAP_MS = 1900, EGG_HOLD_MS = 9000, DEPARTURES_CHANCE = 1 / 8, NUMBERS_CHANCE = 1 / 300;
   var INK_ERASE_MS = 900, INK_DRAW_MS = 1400, INK_SPREAD_MS = 800, ROLL_MS = 1800, ROLL_SPREAD_MS = 800;
 
   function stagger(ms) { return Math.round(Math.random() * ms); }
 
-  function fadeEach(nodes, opacity) {
+  function fadeEach(nodes, opacity, pieceMs) {
     [].forEach.call(nodes, function (n) {
-      n.style.transition = "opacity " + PIECE_MS + "ms ease-in-out " + stagger(SPREAD_MS) + "ms";
+      n.style.transition = "opacity " + (pieceMs || PIECE_MS) + "ms ease-in-out " + stagger(SPREAD_MS) + "ms";
       n.style.opacity = opacity;
     });
   }
@@ -289,12 +295,19 @@ var Faces = (function () {
     }
     function sep() { return '<span class="sep"></span>'; }
     function all(sel) { return env.face.querySelectorAll(sel); }
-    function scatterMove(sel) {
+    function scatterMove(sel, pieceMs) {
       return {
-        exit: function () { fadeEach(all(sel), 0); return PIECE_MS + SPREAD_MS + HOLD_MS; },
-        enter: function () { var back = all(sel); hideNow(back); void env.face.offsetWidth; fadeEach(back, ""); return PIECE_MS + SPREAD_MS; }
+        exit: function () { fadeEach(all(sel), 0, pieceMs); return pieceMs + SPREAD_MS + HOLD_MS; },
+        enter: function () { var back = all(sel); hideNow(back); void env.face.offsetWidth; fadeEach(back, "", pieceMs); return pieceMs + SPREAD_MS; }
       };
     }
+    var eggTimers = [];
+    function later(ms, fn) {
+      var id = setTimeout(function () { eggTimers.splice(eggTimers.indexOf(id), 1); fn(); }, ms);
+      eggTimers.push(id);
+    }
+    function rarely(p, second, chance, fn) { if (p.s === second && Math.random() < chance) fn(); }
+    function restart(node, cls) { node.classList.remove(cls); void node.getBoundingClientRect(); node.classList.add(cls); }
     function fadeMove() {
       function to(opacity) { env.face.style.transition = "opacity " + FADE_MS + "ms ease-in-out"; env.face.style.opacity = opacity; }
       return {
@@ -307,11 +320,29 @@ var Faces = (function () {
 
     faces.hairline = function () {
       var f = el('<div class="hairline"><div class="time"></div><div class="wx"></div></div>');
-      var tEl = f.querySelector(".time"), last = "", mv = scatterMove(".ch, .ap, .wx > *");
+      var tEl = f.querySelector(".time"), last = "", mv = scatterMove(".ch, .ap, .wx > *", HAIRLINE_PIECE_MS);
+      function ghost() {
+        var box = env.bg.getBoundingClientRect(), face = env.face.getBoundingClientRect(), size = box.height * .2;
+        for (var i = 0; i < GHOST_TRIES; i++) {
+          var x = box.left + size + Math.random() * (box.width - 2 * size), y = box.top + size + Math.random() * (box.height - 2 * size);
+          if (x + size < face.left || x - size > face.right || y + size < face.top || y - size > face.bottom) break;
+        }
+        if (i === GHOST_TRIES) return;
+        var g = document.createElement("span");
+        g.className = "ghost";
+        g.textContent = GHOSTS[Math.floor(Math.random() * GHOSTS.length)];
+        g.style.left = (x - box.left) / box.width * 100 + "%";
+        g.style.top = (y - box.top) / box.height * 100 + "%";
+        g.style.animationDuration = GHOST_MS + "ms";
+        env.bg.appendChild(g);
+        later(GHOST_MS, function () { g.remove(); });
+      }
       return {
         exit: mv.exit,
         enter: mv.enter,
+        egg: ghost,
         tick: function (p) {
+          rarely(p, 12, GHOST_CHANCE, ghost);
           var s = p.h12 + ":" + p.mm;
           if (s === last) return;
           var html = "";
@@ -334,14 +365,33 @@ var Faces = (function () {
       var f = el('<div class="ink"><svg class="digits"></svg><div class="side"></div></div>');
       var svg = f.querySelector("svg"), last = "";
       function strokes(cls) {
-        [].forEach.call(svg.querySelectorAll("g"), function (g) {
+        [].forEach.call(svg.querySelectorAll("g:not(.drip)"), function (g) {
           g.firstChild.style.animationDelay = stagger(INK_SPREAD_MS) + "ms";
           g.firstChild.style.animationDuration = (cls === "erase" ? INK_ERASE_MS : INK_DRAW_MS) + "ms";
           g.setAttribute("class", cls);
         });
       }
+      function drip() {
+        var digits = [].filter.call(svg.querySelectorAll("g:not(.drip)"), function (g) { return g.firstChild.getAttribute("d") !== INK[":"]; });
+        if (!digits.length) return;
+        var g = digits[Math.floor(Math.random() * digits.length)], path = g.firstChild, len = path.getTotalLength(), low = [];
+        for (var i = 0; i <= 40; i++) { var pt = path.getPointAtLength(len * i / 40); if (pt.y > 55) low.push(pt); }
+        if (!low.length) return;
+        var at = low[Math.floor(Math.random() * low.length)], run = 24 + Math.random() * 24, dx = g.transform.baseVal.consolidate().matrix.e;
+        var d = document.createElementNS("http://www.w3.org/2000/svg", "g");
+        d.setAttribute("class", "drip");
+        d.setAttribute("transform", "translate(" + (at.x + dx) + "," + at.y + ")");
+        d.style.setProperty("--run", run + "px");
+        d.style.setProperty("--run-ms", DRIP_RUN_MS + "ms");
+        d.innerHTML = '<path pathLength="1" d="M0 0V' + run + '"/><circle r="5"/>';
+        svg.appendChild(d);
+        later(DRIP_RUN_MS + DRIP_HOLD_MS, function () { d.style.transition = "opacity " + DRIP_DRY_MS + "ms"; d.style.opacity = 0; });
+        later(DRIP_RUN_MS + DRIP_HOLD_MS + DRIP_DRY_MS, function () { d.remove(); });
+      }
       var face = {
+        egg: drip,
         exit: function () {
+          [].forEach.call(svg.querySelectorAll(".drip"), function (d) { d.remove(); });
           strokes("erase");
           fadeEach(all(".side > div"), 0);
           return Math.max(INK_ERASE_MS + INK_SPREAD_MS, PIECE_MS + SPREAD_MS) + HOLD_MS;
@@ -355,6 +405,7 @@ var Faces = (function () {
           return Math.max(INK_DRAW_MS + INK_SPREAD_MS, PIECE_MS + SPREAD_MS);
         },
         tick: function (p) {
+          rarely(p, 40, DRIP_CHANCE, drip);
           var s = p.h12 + ":" + p.mm;
           if (s === last) return;
           var x = 0, out = "";
@@ -397,19 +448,30 @@ var Faces = (function () {
         c.strip.style.transition = "none"; c.pos = pos; c.strip.style.transform = "translateY(" + (-pos) + "em)";
         void c.strip.offsetHeight; c.strip.style.transition = "";
       }
-      function roll(c, pos, delayMs) {
+      function roll(c, pos, delayMs, durMs) {
         c.pos = pos;
         c.strip.style.transitionDelay = delayMs + "ms";
-        c.strip.style.transitionDuration = ROLL_MS + "ms";
+        c.strip.style.transitionDuration = (durMs || ROLL_MS) + "ms";
         c.strip.style.transform = "translateY(" + (-c.pos) + "em)";
       }
-      function rollToDigit(c, v, cycles, delayMs) {
+      function rollToDigit(c, v, cycles, delayMs, durMs) {
         var cycle = Math.floor((c.pos - 1) / 10) + cycles;
         if (cycle >= CYCLES) { snap(c, 1 + (c.pos - 1) % 10); cycle = cycles; }
-        roll(c, 1 + cycle * 10 + v, delayMs);
+        roll(c, 1 + cycle * 10 + v, delayMs, durMs);
       }
-      var rest = ".colon, .ap, .wx > div";
+      var rest = ".colon, .ap, .wx > div", busy = false, lastTime = "";
+      function jackpot() {
+        if (busy || !cols.length) return;
+        busy = true;
+        cols.forEach(function (c, i) { rollToDigit(c, 7, 3, 0, JACKPOT_MS + i * JACKPOT_STAGGER_MS); });
+        later(JACKPOT_MS + cols.length * JACKPOT_STAGGER_MS + JACKPOT_HOLD_MS, function () {
+          cols.forEach(function (c, i) { rollToDigit(c, c.val, 1, i * 120); });
+          later(ROLL_MS + cols.length * 120, function () { busy = false; });
+        });
+      }
+      function odometer() { cols.forEach(function (c, i) { rollToDigit(c, c.val, 2, i * 200, ROLL_MS * 1.5); }); }
       return {
+        egg: function (name) { if (name === "midnight") odometer(); else jackpot(); },
         exit: function () {
           cols.forEach(function (c) { roll(c, LAST_BLANK, stagger(ROLL_SPREAD_MS)); });
           fadeEach(all(rest), 0);
@@ -423,14 +485,17 @@ var Faces = (function () {
           return Math.max(ROLL_MS + ROLL_SPREAD_MS, PIECE_MS + SPREAD_MS);
         },
         tick: function (p) {
-          var s = p.h12 + p.mm;
+          rarely(p, 8, JACKPOT_CHANCE, jackpot);
+          var s = p.h12 + p.mm, midnight = p.h === 0 && p.m === 0 && lastTime !== "" && lastTime !== s;
           if (s.length !== lastLen) build(s.length);
           for (var i = 0; i < s.length; i++) {
             var v = +s[i], c = cols[i];
             if (c.val === v) continue;
-            rollToDigit(c, v, c.val < 0 ? 2 : 1, i * 120);
             c.val = v;
+            if (!busy && !midnight) rollToDigit(c, v, c.pos === 0 ? 2 : 1, i * 120);
           }
+          if (midnight && !busy) odometer();
+          lastTime = s;
           f.querySelector(".ap").textContent = p.ap;
         },
         wx: function () {
@@ -452,17 +517,28 @@ var Faces = (function () {
         '<line id="mh" x1="260" y1="260" x2="260" y2="70" stroke="#f4f4f4" stroke-width="7" stroke-linecap="round"/>' +
         '<line id="sh" x1="260" y1="292" x2="260" y2="52" stroke="#ff6a3d" stroke-width="3" stroke-linecap="round"/>' +
         '<circle cx="260" cy="260" r="9" fill="#ff6a3d"/></svg><div class="wx"></div></div>');
-      var hh = f.querySelector("#hh"), mh = f.querySelector("#mh"), sh = f.querySelector("#sh"), raf = 0;
+      var hh = f.querySelector("#hh"), mh = f.querySelector("#mh"), sh = f.querySelector("#sh"), raf = 0, stuck = null;
+      function secondAngle(d, s) {
+        if (!stuck) return s * 6;
+        var el = d - stuck.at, real = s * 6;
+        if (real < stuck.angle - 180) real += 360;
+        if (el < STUCK_MS) return stuck.angle + (Math.floor(el / STUCK_TWITCH_MS) % 2 ? 6 : 0);
+        if (el < STUCK_MS + CATCHUP_MS) { var k = (el - STUCK_MS) / CATCHUP_MS; return stuck.angle + (real - stuck.angle) * k * k * (3 - 2 * k); }
+        stuck = null;
+        return s * 6;
+      }
       function frame() {
         var d = new Date(), s = d.getSeconds() + d.getMilliseconds() / 1000, m = d.getMinutes() + s / 60, h = (d.getHours() % 12) + m / 60;
         hh.setAttribute("transform", "rotate(" + (h * 30) + " 260 260)");
         mh.setAttribute("transform", "rotate(" + (m * 6) + " 260 260)");
-        sh.setAttribute("transform", "rotate(" + (s * 6) + " 260 260)");
+        sh.setAttribute("transform", "rotate(" + secondAngle(d, s) + " 260 260)");
         raf = requestAnimationFrame(frame);
       }
+      function stick() { if (!stuck) stuck = { at: new Date(), angle: Math.floor(new Date().getSeconds()) * 6 }; }
       frame();
       return {
-        tick: function () {},
+        egg: stick,
+        tick: function (p) { rarely(p, 15, STUCK_CHANCE, stick); },
         wx: function () {
           var w = wxInfo();
           f.querySelector(".wx").innerHTML = icon(w.kind) + '<span class="wx-cond">' + w.cond + '</span><span>' + w.t + '°' + unit + '</span>';
@@ -492,7 +568,7 @@ var Faces = (function () {
       var last = "";
       return {
         tick: function (p) {
-          var w = Lib.phrase(p.h, p.m), key = w.join(" ");
+          var w = Lib.words(new Date()), key = w.join(" ");
           if (key === last) return;
           var old = last.split(" ");
           f.querySelector(".phrase").innerHTML = w.map(function (x, i) {
@@ -518,14 +594,39 @@ var Faces = (function () {
         '<path d="M' + p0 + 'A' + GR + ' ' + GR + ' 0 1 1 ' + p1 + '" stroke="url(#gt)" stroke-width="10" stroke-linecap="round" fill="none" opacity=".9"/>' +
         '<text class="lab end" id="lo" x="' + (l0[0] + 34) + '" y="' + (l0[1] + 8) + '" text-anchor="start"></text>' +
         '<text class="lab end" id="hi" x="' + (l1[0] - 34) + '" y="' + (l1[1] + 8) + '" text-anchor="end"></text>' +
+        '<path class="shine" pathLength="1" d="M' + p0 + 'A' + GR + ' ' + GR + ' 0 1 1 ' + p1 + '"/>' +
         '<g id="mk"><circle cx="' + (GC + GR) + '" cy="' + GC + '" r="15" fill="#000" stroke="#fff" stroke-width="5"/></g>' +
         '<text class="lab now" id="nowt" text-anchor="middle"></text>' +
         '</svg><div class="center"><div class="t"></div><div class="d"></div><div class="wx"></div></div></div>');
-      var mk = f.querySelector("#mk");
+      var mk = f.querySelector("#mk"), shine = f.querySelector(".shine"), deg = null, sweeping = false, lastT = null, marked = {};
       mk.style.transformOrigin = GC + "px " + GC + "px";
       mk.style.opacity = 0;
+      function turn(d, ms) { mk.style.transition = ms ? "transform " + ms + "ms cubic-bezier(.45,0,.55,1)" : ""; mk.style.transform = "rotate(" + d + "deg)"; }
+      function celebrate(kind) {
+        f.querySelector(".rings").style.setProperty("--glow", kind === "low" ? "#6fb8ff" : "#ff8a5c");
+        shine.style.animationDirection = kind === "low" ? "reverse" : "normal";
+        shine.style.animationDuration = SHINE_MS + "ms";
+        restart(shine, "go");
+        restart(mk, "glow");
+      }
+      function sweep() {
+        if (sweeping || deg === null) return;
+        sweeping = true;
+        turn(GA, SWEEP_LEG_MS);
+        later(SWEEP_LEG_MS, function () { turn(GA + GS, SWEEP_LEG_MS * 1.5); });
+        later(SWEEP_LEG_MS * 2.5, function () { turn(deg, SWEEP_LEG_MS); });
+        later(SWEEP_LEG_MS * 3.5, function () { turn(deg, 0); sweeping = false; });
+      }
+      function notice(wx) {
+        var t = Math.round(wx.temp), hi = Math.round(wx.hi), lo = Math.round(wx.lo), day = new Date().toDateString();
+        if (lastT !== null && lastT < hi && t >= hi && marked.high !== day) { marked.high = day; celebrate("high"); }
+        else if (lastT !== null && lastT > lo && t <= lo && marked.low !== day) { marked.low = day; celebrate("low"); }
+        lastT = t;
+      }
       return {
+        egg: function (name) { if (name === "sweep") sweep(); else celebrate(name); },
         tick: function (p) {
+          rarely(p, 10, SWEEP_CHANCE, sweep);
           f.querySelector(".t").textContent = p.h12 + ":" + p.mm;
           f.querySelector(".d").textContent = dateStr(new Date());
         },
@@ -535,9 +636,11 @@ var Faces = (function () {
           f.querySelector("#lo").textContent = "LOW " + w.lo + "°";
           f.querySelector("#hi").textContent = "HIGH " + w.hi + "°";
           if (!wx) return;
-          var span = Math.max(wx.hi - wx.lo, 1), fr = Math.min(1, Math.max(0, (wx.temp - wx.lo) / span)), deg = GA + GS * fr;
+          var span = Math.max(wx.hi - wx.lo, 1), fr = Math.min(1, Math.max(0, (wx.temp - wx.lo) / span));
+          deg = GA + GS * fr;
           mk.style.opacity = 1;
-          mk.style.transform = "rotate(" + deg + "deg)";
+          if (!sweeping) turn(deg, 0);
+          notice(wx);
           var lp = gpt(deg, GR + 58), nt = f.querySelector("#nowt");
           nt.setAttribute("x", lp[0]); nt.setAttribute("y", lp[1] + 14); nt.textContent = w.t + "°";
         }
@@ -549,7 +652,10 @@ var Faces = (function () {
       var color = Lib.SEG_COLORS.filter(function (c) { return c[0] === set.segColor; })[0] || Lib.SEG_COLORS[0];
       f.querySelector(".segment").style.setProperty("--seg", color[2]);
       var timers = [], idle = 0, moving = false, last = "";
-      var FAIL = [false, true, false, true, false], REVIVE = FAIL.map(function (on) { return !on; }), FAIL_MS = FAIL.length * BLINK_MS;
+      var FLICKER = [[false, OFF_MS], [true, 0]];
+      var FAIL = [[false, OFF_MS], [true, ON_MS], [false, OFF_MS], [true, ON_MS], [false, 0]];
+      var REVIVE = [[true, ON_MS], [false, OFF_MS], [true, ON_MS], [false, OFF_MS], [true, 0]];
+      var FAIL_MS = 2 * (OFF_MS + ON_MS);
       function lit(root) { return [].slice.call((root || f).querySelectorAll(".seg:not(.off), .ind i:not(.off)")); }
       function shuffle(a) {
         for (var i = a.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)), t = a[i]; a[i] = a[j]; a[j] = t; }
@@ -559,24 +665,39 @@ var Faces = (function () {
         var id = setTimeout(function () { timers.splice(timers.indexOf(id), 1); fn(); }, ms);
         timers.push(id);
       }
-      function blinks(n, delayMs, states) {
-        states.forEach(function (on, i) { after(delayMs + i * BLINK_MS, function () { n.classList.toggle("dark", !on); }); });
+      function blinks(n, delayMs, pattern) {
+        pattern.forEach(function (step) {
+          after(delayMs, function () { n.classList.toggle("dark", !step[0]); });
+          delayMs += step[1];
+        });
       }
       function flicker(nodes) {
-        nodes.forEach(function (n, i) { blinks(n, i * (FLICKER_MS - BLINK_MS) / nodes.length, [false, true]); });
+        nodes.forEach(function (n, i) { blinks(n, i * (FLICKER_MS - OFF_MS) / nodes.length, FLICKER); });
+      }
+      function failing(n) {
+        var pattern = [], steps = 6 + Math.floor(Math.random() * 8);
+        for (var i = 0; i < steps; i++) pattern.push([false, 20 + Math.random() * 30], [true, 40 + Math.random() * 260]);
+        pattern.push([true, 0]);
+        blinks(n, 0, pattern);
+      }
+      function burst() {
+        var pool = shuffle(lit());
+        if (Math.random() < FAILING_SHARE) { if (pool.length) failing(pool[0]); return; }
+        flicker(pool.slice(0, Math.ceil(pool.length * (FLICKER_SHARE + Math.random() * (1 - FLICKER_SHARE)))));
       }
       function flickerLater() {
         idle = setTimeout(function () {
-          if (!moving) {
-            var pool = shuffle(lit());
-            flicker(pool.slice(0, Math.ceil(pool.length * (FLICKER_SHARE + Math.random() * (1 - FLICKER_SHARE)))));
-          }
+          if (!moving) burst();
           flickerLater();
         }, FLICKER_EVERY_MS[0] + Math.random() * (FLICKER_EVERY_MS[1] - FLICKER_EVERY_MS[0]));
       }
       function units() { return [].slice.call(f.querySelectorAll(".seg:not(.off), .ind, .cond")); }
       flickerLater();
       return {
+        egg: function (name) {
+          var pool = shuffle(lit());
+          if (name === "failing") { if (pool.length) failing(pool[0]); } else flicker(pool.slice(0, Math.ceil(pool.length * FLICKER_SHARE)));
+        },
         exit: function () {
           moving = true;
           timers.forEach(clearTimeout);
@@ -752,6 +873,15 @@ var Faces = (function () {
     faces.almanac = function () {
       var b = bg('<div class="alm-bg"><div class="num"></div></div>');
       var f = el('<div class="almanac"><div class="top"><div class="t"></div><div class="d"></div></div><div class="rule"></div><div class="days"></div></div>');
+      var noteDay = "", note = "";
+      function skyNote(d) {
+        if (noteDay !== d.toDateString()) { noteDay = d.toDateString(); note = Astro.events(d, st.lat)[0] || ""; }
+        return note;
+      }
+      function dayOfYear(d) {
+        var y = d.getFullYear(), n = (Date.UTC(y, d.getMonth(), d.getDate()) - Date.UTC(y, 0, 1)) / 86400000 + 1;
+        return "DAY " + n + " OF " + ((Date.UTC(y + 1, 0, 1) - Date.UTC(y, 0, 1)) / 86400000);
+      }
       return {
         driftScale: .25,
         tick: function (p) {
@@ -759,7 +889,8 @@ var Faces = (function () {
           f.querySelector(".t").innerHTML = p.h12 + ":" + p.mm + "<small>" + p.ap + "</small>";
           b.querySelector(".num").textContent = d.getDate();
           f.querySelector(".d").innerHTML = d.toLocaleDateString("en-US", { weekday: "long" }) + "<br>" + d.toLocaleDateString("en-US", { month: "long", day: "numeric" }) +
-            '<div class="sun">SUNRISE ' + fmtTime(st.wx && st.wx.sunrise) + ' · SUNSET ' + fmtTime(st.wx && st.wx.sunset) + '</div>';
+            '<div class="sun">SUNRISE ' + fmtTime(st.wx && st.wx.sunrise) + ' · SUNSET ' + fmtTime(st.wx && st.wx.sunset) + ' · ' + dayOfYear(d) + '</div>' +
+            (skyNote(d) ? '<div class="note">' + skyNote(d) + '</div>' : '');
         },
         wx: function () {
           var wx = st.wx;
@@ -777,7 +908,9 @@ var Faces = (function () {
     };
 
     bg("");
-    return (faces[name] || faces.hairline)();
+    var face = (faces[name] || faces.hairline)(), stopFace = face.stop;
+    face.stop = function () { eggTimers.forEach(clearTimeout); if (stopFace) stopFace(); };
+    return face;
   }
 
   return { create: create };

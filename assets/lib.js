@@ -191,6 +191,63 @@ var Lib = (function () {
     return [approx].concat(words, [part]);
   }
 
+  var AT_MINUTE = {
+    "0:0": ["On", "the stroke", "of midnight"], "12:0": ["It's", "high noon", "partner"],
+    "11:11": ["Eleven eleven.", "Make a wish", "quickly"], "23:11": ["Eleven eleven.", "Make a wish", "quickly"],
+    "0:34": ["One, two,", "three, four", "o'clock"], "12:34": ["One, two,", "three, four", "o'clock"],
+    "10:10": ["Ten past ten,", "watch-advert", "o'clock"], "22:10": ["Ten past ten,", "watch-advert", "o'clock"],
+    "3:14": ["Three fourteen:", "pi o'clock", "roughly"], "15:14": ["Three fourteen:", "pi o'clock", "roughly"],
+    "4:4": ["Four oh four:", "time not found", "try again"], "16:4": ["Four oh four:", "time not found", "try again"],
+    "13:37": ["Thirteen thirty-seven:", "elite", "o'clock"]
+  };
+  var AT_HOURS = [
+    [23, 2, ["Well past", "bedtime", "just saying"]], [23, 2, ["Way past", "a sensible bedtime", "no judgment"]],
+    [23, 24, ["The", "witching hour", "approaches"]], [0, 1, ["Officially", "tomorrow", "already"]],
+    [0, 3, ["Deep in", "the witching hour", "tread softly"]], [1, 4, ["The", "small hours", "of the night"]],
+    [1, 4, ["Too late for", "coffee", "too early for breakfast"]], [2, 5, ["Only", "owls", "are awake now"]],
+    [4, 7, ["The crack of", "dawn", "more or less"]], [5, 7, ["Early bird", "o'clock", "worms available"]],
+    [4, 6, ["The", "quiet hours", "before the day"]], [6, 9, ["Rise and", "shine", "or just rise"]],
+    [7, 10, ["Coffee", "o'clock", "at the very least"]], [7, 9, ["Prime", "breakfast", "time"]],
+    [10, 12, ["Time for", "second breakfast", "surely"]], [10, 12, ["A fine time for", "elevenses", "apparently"]],
+    [12, 14, ["Lunch", "o'clock", "give or take"]], [12, 14, ["Somewhere", "around lunch", "probably"]],
+    [14, 16, ["The", "afternoon slump", "hang in there"]], [15, 16, ["Nearly", "snack o'clock", "plan accordingly"]],
+    [15, 17, ["Tea", "time", "in some circles"]], [17, 18, ["It's", "five o'clock", "here too"]],
+    [18, 21, ["Dinner", "o'clock", "or thereabouts"]], [19, 22, ["Prime", "couch time", "well earned"]],
+    [21, 23, ["Almost", "bedtime", "in theory"]], [21, 24, ["One more", "episode", "then bed"]],
+    [21, 24, ["Pyjama", "o'clock", "officially"]], [0, 24, ["It's", "five o'clock", "somewhere"]],
+    [0, 24, ["Time", "flies", "apparently"]], [9, 17, ["A good time for", "a stretch", "go on"]]
+  ];
+  var PLAYFUL_LEADS = ["Roughly", "Give or take", "Somewhere near", "More or less", "Suspiciously close to", "Round about", "Ballpark"];
+  var PLAYFUL_TAILS = ["or thereabouts", "give or take", "ish", "if the clock is right", "by my reckoning", "more or less"];
+  var SPECIAL_SHARE = .04, PLAYFUL_SHARE = .12, AT_MINUTE_SHARE = .5;
+
+  function slotRand(date, slot, salt) {
+    var x = ((date.getFullYear() * 372 + date.getMonth() * 31 + date.getDate()) * 1440 + slot) * 7 + salt;
+    x = Math.imul(x ^ (x >>> 16), 0x45d9f3b);
+    x = Math.imul(x ^ (x >>> 16), 0x45d9f3b);
+    return ((x ^ (x >>> 16)) >>> 0) / 4294967296;
+  }
+  function pick(list, r) { return list[Math.floor(r * list.length)]; }
+  function inHours(h, from, to) { return from <= to ? h >= from && h < to : h >= from || h < to; }
+  function withTail(words, tail) { return words.length > 2 ? words.slice(0, -1).concat([tail]) : words.concat([tail]); }
+
+  /**
+   * Returns the Words face's phrase for `date`: usually phrase(h, m), but now and then a playful one such as
+   * ["Lunch", "o'clock", "give or take"]. The choice holds for each five-minute slot of each day.
+   */
+  function words(date) {
+    var h = date.getHours(), m = date.getMinutes(), slot = (h * 60 + Math.round(m / 5) * 5) / 5, base = phrase(h, m);
+    var exact = AT_MINUTE[h + ":" + m], mo = date.getMonth(), day = date.getDate();
+    if (mo === 0 && day === 1 && h === 0 && m < 30) return ["Happy", "New Year", "everyone"];
+    if (mo === 11 && day === 31 && h === 23 && m >= 55) return ["Almost", "a new year", "get ready"];
+    if (exact && slotRand(date, h * 60 + m, 1) < AT_MINUTE_SHARE) return exact;
+    if (mo === 11 && day === 31 && h >= 18) return withTail(base, "on New Year's Eve");
+    var r = slotRand(date, slot, 2), r2 = slotRand(date, slot, 3);
+    if (r < SPECIAL_SHARE) return pick(AT_HOURS.filter(function (s) { return inHours(h, s[0], s[1]); }), r2)[2];
+    if (r < PLAYFUL_SHARE) return r2 < .5 ? [pick(PLAYFUL_LEADS, r2 * 2)].concat(base.slice(1)) : withTail(base, pick(PLAYFUL_TAILS, r2 * 2 - 1));
+    return base;
+  }
+
   /** Returns the common name of a moon phase given as 0 (new) to 1. */
   function phaseName(p) {
     return p < .03 || p > .97 ? "New moon" : p < .22 ? "Waxing crescent" : p < .28 ? "First quarter" : p < .47 ? "Waxing gibbous" :
@@ -232,7 +289,7 @@ var Lib = (function () {
   return {
     FACES: FACES, SEG_COLORS: SEG_COLORS, ROTATE_MINUTES: ROTATE_MINUTES, NIGHT_DIMS: NIGHT_DIMS, DEFAULTS: DEFAULTS,
     normalizeSettings: normalizeSettings, nightShade: nightShade, madeUpDepartures: madeUpDepartures, localFlights: localFlights, BOARD_W: BOARD_W, faceAt: faceAt, forecastUrl: forecastUrl, geocodeUrl: geocodeUrl,
-    parseForecast: parseForecast, condition: condition, clockParts: clockParts, phrase: phrase, LEADS: LEADS, phaseName: phaseName,
+    parseForecast: parseForecast, condition: condition, clockParts: clockParts, phrase: phrase, words: words, LEADS: LEADS, AT_HOURS: AT_HOURS, phaseName: phaseName,
     mix: mix, skyColors: skyColors, skyPos: skyPos
   };
 })();

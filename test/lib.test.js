@@ -128,3 +128,25 @@ test("localFlights finds the nearest airport and plausible destinations", () => 
   assert.ok(kc.cities.every(c => c.length <= 10), "a city name would be cut");
   assert.equal(Lib.localFlights([], 0, 0).code, "");
 });
+
+test("words is usually the plain phrase and holds each choice for a five-minute slot", () => {
+  let plain = 0, total = 0;
+  for (let mi = 0; mi < 7 * 1440; mi++) {
+    const d = new Date(2027, 1, 1, 0, mi);
+    total++;
+    if (Lib.words(d).join() === Lib.phrase(d.getHours(), d.getMinutes()).join()) plain++;
+  }
+  assert.ok(plain / total > 0.8 && plain / total < 0.95, `plain share ${plain / total}`);
+  assert.deepEqual(Lib.words(new Date(2027, 1, 3, 14, 41)), Lib.words(new Date(2027, 1, 3, 14, 41, 50)));
+});
+
+test("words marks the new year without naming other holidays", () => {
+  assert.deepEqual(Lib.words(new Date(2027, 11, 31, 23, 57)), ["Almost", "a new year", "get ready"]);
+  assert.deepEqual(Lib.words(new Date(2028, 0, 1, 0, 10)), ["Happy", "New Year", "everyone"]);
+  assert.equal(Lib.words(new Date(2027, 11, 31, 21, 3)).at(-1), "on New Year's Eve");
+});
+
+test("every hour has a playful special with a lead, a lit middle and a tail", () => {
+  for (let h = 0; h < 24; h++) assert.ok(Lib.AT_HOURS.some(s => (s[0] <= s[1] ? h >= s[0] && h < s[1] : h >= s[0] || h < s[1])), `none at ${h}`);
+  for (const s of Lib.AT_HOURS) assert.equal(s[2].length, 3, s[2].join(" "));
+});
