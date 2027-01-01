@@ -7,6 +7,8 @@ Clock & WX is a clock and weather screensaver for rooted LG webOS TVs. It replac
 - Horizon shows the real sun and moon position and the moon phase.
 - Atmosphere and Horizon skies follow the real sun altitude and grey out with cloud cover.
 - Faces drift slightly every minute to reduce burn-in.
+- Almanac notes equinoxes, solstices, full moons, and meteor shower peaks.
+- Most styles hide a few rare surprises. Watch long enough and you'll find them.
 
 ## Requirements
 
