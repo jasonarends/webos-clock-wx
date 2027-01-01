@@ -1,5 +1,7 @@
 # Clock & WX
 
+[![Available on Awesome webOS](https://img.shields.io/badge/Available_on-Awesome_webOS-fc60a8?style=flat-square&logo=awesomelists&logoColor=white)](https://tolgakurtuluss.github.io/awesome-webos/)
+
 Clock & WX is a clock and weather screensaver for rooted LG webOS TVs. It replaces LG's built-in screensaver, the one that appears after a few minutes of idle time. It doesn't replace Gallery or Always Ready.
 
 - 12 styles: Hairline, Ink, Roll, Dial, Split, Words, Rings, Segment, Horizon, Atmosphere, Board, and Almanac.
