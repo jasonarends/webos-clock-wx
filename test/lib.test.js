@@ -155,7 +155,7 @@ test("words shows the clock whenever the phrase doesn't tell the time, and never
   const vague = ["or thereabouts", "give or take", "ish", "if the clock is right", "by my reckoning", "more or less"];
   for (let mi = 0; mi < 14 * 1440; mi++) {
     const w = Lib.words(new Date(2027, 2, 1, 0, mi));
-    if (Lib.AT_HOURS.some(s => s[2] === w.phrase)) assert.ok(w.showClock, w.phrase.join(" "));
+    if (Lib.AT_HOURS.some(s => s[2].join(" ") === w.phrase.join(" "))) assert.ok(w.showClock, w.phrase.join(" "));
     if (["Exactly", "Right at"].includes(w.phrase[0])) assert.ok(!vague.includes(w.phrase.at(-1)), w.phrase.join(" "));
   }
 });
@@ -164,7 +164,11 @@ test("no playful phrase shows more than about once a day", () => {
   const seen = new Map();
   for (let d = 0; d < 365; d++) for (let slot = 0; slot < 288; slot++) {
     const w = Lib.words(new Date(2027, 0, 1 + d, 0, slot * 5));
-    if (Lib.AT_HOURS.some(s => s[2] === w.phrase)) seen.set(w.phrase.join(" "), (seen.get(w.phrase.join(" ")) || 0) + 1);
+    if (w.showClock) seen.set(w.phrase.join(" "), (seen.get(w.phrase.join(" ")) || 0) + 1);
   }
   for (const [p, n] of seen) assert.ok(n / 365 <= 1, `${p} shows ${(n / 365).toFixed(2)} times a day`);
+});
+
+test("words shows the clock for a known hour-of-day phrase", () => {
+  assert.deepEqual(Lib.words(new Date(2027, 0, 1, 10, 45)), { phrase: ["A fine time for", "elevenses", "apparently"], showClock: true });
 });

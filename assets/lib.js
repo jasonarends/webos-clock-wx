@@ -246,21 +246,18 @@ var Lib = (function () {
    * the phrase doesn't tell the time, so the face should show it elsewhere; false otherwise.
    */
   function words(date) {
-    var w = chooseWords(date);
-    return { phrase: w, showClock: AT_HOURS.some(function (s) { return s[2] === w; }) || w === NEW_YEAR };
-  }
-  var NEW_YEAR = ["Happy", "New Year", "everyone"];
-  function chooseWords(date) {
     var h = date.getHours(), m = date.getMinutes(), slot = (h * 60 + Math.round(m / 5) * 5) / 5, base = phrase(h, m);
     var exact = AT_MINUTE[h + ":" + m], mo = date.getMonth(), day = date.getDate();
-    if (mo === 0 && day === 1 && h === 0 && m < 30) return NEW_YEAR;
-    if (mo === 11 && day === 31 && h === 23 && m >= 55) return ["Almost", "a new year", "get ready"];
-    if (exact && slotRand(date, h * 60 + m, 1) < AT_MINUTE_SHARE) return exact;
-    if (mo === 11 && day === 31 && h >= 18) return withTail(base, "on New Year's Eve");
+    function said(w) { return { phrase: w, showClock: false }; }
+    function instead(w) { return { phrase: w, showClock: true }; }
+    if (mo === 0 && day === 1 && h === 0 && m < 30) return instead(["Happy", "New Year", "everyone"]);
+    if (mo === 11 && day === 31 && h === 23 && m >= 55) return said(["Almost", "a new year", "get ready"]);
+    if (exact && slotRand(date, h * 60 + m, 1) < AT_MINUTE_SHARE) return said(exact);
+    if (mo === 11 && day === 31 && h >= 18) return said(withTail(base, "on New Year's Eve"));
     var r = slotRand(date, slot, 2), r2 = slotRand(date, slot, 3);
-    if (r < SPECIAL_SHARE) return pick(AT_HOURS.filter(function (s) { return inHours(h, s[0], s[1]); }), r2)[2];
-    if (r < PLAYFUL_SHARE) return r2 < .5 ? [pick(PLAYFUL_LEADS, r2 * 2)].concat(base.slice(1)) : withTail(base, pick(PLAYFUL_TAILS, r2 * 2 - 1));
-    return base;
+    if (r < SPECIAL_SHARE) return instead(pick(AT_HOURS.filter(function (s) { return inHours(h, s[0], s[1]); }), r2)[2]);
+    if (r < PLAYFUL_SHARE) return said(r2 < .5 ? [pick(PLAYFUL_LEADS, r2 * 2)].concat(base.slice(1)) : withTail(base, pick(PLAYFUL_TAILS, r2 * 2 - 1)));
+    return said(base);
   }
 
   /** Returns the common name of a moon phase given as 0 (new) to 1. */
